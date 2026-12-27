@@ -20,7 +20,7 @@ const folders = await packager({
   name: 'Exploraá', executableName: 'Exploraa', appBundleId: 'io.github.oleg-ryzhov.exploraa', appCategoryType: 'public.app-category.utilities',
   appVersion: pkg.version, icon: path.join(root, 'build/icon.icns'), asar: true, quiet: true,
   ignore: [/^\/(dist|docs|test|scripts|build|vendor|node_modules|\.github)($|\/)/, /^\/(\.git|\.gitignore|package-lock\.json|README\.md|THIRD_PARTY_NOTICES\.md)$/, /\.log$/],
-  extraResource: [path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(root, 'node_modules/electron/dist/LICENSES.chromium.html'), ...(mac ? [path.join(root, 'vendor/FFMPEG-LICENSE.txt')] : [])],
+  extraResource: [path.join(root, 'THIRD_PARTY_NOTICES.md'), ...(mac ? [path.join(root, 'vendor/FFMPEG-LICENSE.txt')] : [])],
   extendInfo: {
     CFBundleDocumentTypes: [{ CFBundleTypeName: 'Folder', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['public.folder'] }],
     NSDesktopFolderUsageDescription: access('your Desktop folder'),
@@ -39,6 +39,8 @@ for (const folder of folders) {
   const named = info.replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*/, '$1Exploraá');
   if (named === info) throw new Error('Info.plist has no display name to change');
   fs.writeFileSync(plist, named);
+  // Comes with the downloaded Electron, next to the app.
+  fs.copyFileSync(path.join(folder, 'LICENSES.chromium.html'), path.join(app, 'Contents/Resources/LICENSES.chromium.html'));
   if (mac) {
     const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
     const converter = path.join(app, 'Contents/MacOS/ffmpeg');

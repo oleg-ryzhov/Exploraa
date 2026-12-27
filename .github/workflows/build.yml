@@ -38,7 +38,7 @@ jobs:
       - run: npm run test:mac
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # Building the converter for older formats takes minutes, so it is kept between runs.
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         id: converter
         if: ${{ !cancelled() }}
         with:
@@ -54,6 +54,12 @@ jobs:
           lipo -archs $converter; otool -L $converter
           # Only parts of macOS may be needed, nothing that is installed on this machine alone.
           if otool -L $converter | grep -E '^\s' | grep -vE '^\s+(/usr/lib/|/System/Library/)'; then exit 1; fi
+      # Kept even if a later step fails.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.ffmpeg.outcome == 'success' && steps.converter.outputs.cache-hit != 'true' }}
+        with:
+          path: vendor
+          key: ${{ steps.converter.outputs.cache-primary-key }}
       - run: npm run package -- ${{ matrix.arch }}
         id: package
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

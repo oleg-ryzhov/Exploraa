@@ -27,15 +27,16 @@ JSON.stringify((() => { ${body} })());`;
 
 /** Puts files on the system clipboard, so Finder and other apps can paste them. */
 export const writeFileClipboard = (paths) => jxa(`
-  pb.clearContents;
-  const urls = $.NSMutableArray.array;
-  for (const p of input) urls.addObject($.NSURL.fileURLWithPath(p));
-  pb.writeObjects(urls);
+  // The whole list in one piece. Written as separate addresses, only the first
+  // file is still there once this helper has ended.
+  pb.declareTypesOwner($(['NSFilenamesPboardType']), $());
+  if (!pb.setPropertyListForType($(input), 'NSFilenamesPboardType')) throw new Error('The clipboard did not take the files');
   return Number(pb.changeCount);`, paths);
 
 /** Reads files copied in Finder or another app. */
 export const readFileClipboard = () => jxa(`
-  // One entry per file. The older list of file names can hold only the first.
+  // Apps give either one address per file or one list of names, and macOS turns
+  // one into the other, sometimes with the first file only. The longer one is right.
   const files = [], items = pb.pasteboardItems;
   for (let i = 0; i < (items.isNil() ? 0 : Number(items.count)); i++) {
     const text = items.objectAtIndex(i).stringForType('public.file-url');
@@ -44,11 +45,9 @@ export const readFileClipboard = () => jxa(`
     const file = url.isNil() ? url : url.filePathURL;   // Finder may name files by number
     if (!file.isNil()) files.push(file.path.js);
   }
-  if (!files.length) {
-    const list = pb.propertyListForType('NSFilenamesPboardType');
-    if (!list.isNil()) files.push(...ObjC.deepUnwrap(list));
-  }
-  return { count: Number(pb.changeCount), files };`, null);
+  const list = pb.propertyListForType('NSFilenamesPboardType');
+  const names = list.isNil() ? [] : ObjC.deepUnwrap(list);
+  return { count: Number(pb.changeCount), files: names.length > files.length ? names : files };`, null);
 
 /** Apps that can open a file, default first. */
 export const appsFor = (file) => jxa(`

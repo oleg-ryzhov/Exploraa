@@ -7,6 +7,20 @@ import os from 'node:os';
 import path from 'node:path';
 import * as mac from '../../src/main/mac.js';
 
+// For a failure: what each way of writing leaves behind for the next program.
+function compareWays(files) {
+  const run = (body) => execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const pb = $.NSPasteboard.generalPasteboard, input = ${JSON.stringify(files)}; ${body}`], { encoding: 'utf8' }).trim();
+  const urls = 'const a = $.NSMutableArray.array; for (const p of input) a.addObject($.NSURL.fileURLWithPath(p)); pb.clearContents; pb.writeObjects(a);';
+  const ways = {
+    addresses: urls,
+    'addresses, then waiting': `${urls} $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.5));`,
+    items: "const a = $.NSMutableArray.array; for (const p of input) { const i = $.NSPasteboardItem.alloc.init; i.setStringForType($.NSURL.fileURLWithPath(p).absoluteString, 'public.file-url'); a.addObject(i); } pb.clearContents; pb.writeObjects(a);",
+    list: "pb.declareTypesOwner($(['NSFilenamesPboardType']), $()); pb.setPropertyListForType($(input), 'NSFilenamesPboardType');",
+  };
+  const look = "const l = pb.propertyListForType('NSFilenamesPboardType'); `${pb.pasteboardItems.count} items, ${l.isNil() ? 0 : ObjC.deepUnwrap(l).length} names`";
+  return Object.entries(ways).map(([name, body]) => { try { return `${name}: ${run(`${body} ${look}`)} -> ${run(look)}`; } catch (e) { return `${name}: ${e.message}`; } }).join('\n');
+}
+
 test('macOS', { skip: !mac.isMac && 'needs macOS' }, async (t) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'exploraa-mac-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -17,6 +31,7 @@ test('macOS', { skip: !mac.isMac && 'needs macOS' }, async (t) => {
   await t.test('puts files on the clipboard and reads them back', async () => {
     const count = await mac.writeFileClipboard([file, second, dir]);
     const got = await mac.readFileClipboard();
+    if (got.files.length !== 3) assert.fail(`${got.files.length} of 3 files\n${compareWays([file, second, dir])}`);
     assert.deepEqual(nfc(got.files), nfc([file, second, dir]));
     assert.equal(got.count, count);
   });
