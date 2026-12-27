@@ -52,7 +52,14 @@ for (const folder of folders) {
     fs.rmSync(stage, { recursive: true, force: true }); fs.mkdirSync(stage);
     run('/usr/bin/ditto', app, path.join(stage, 'Exploraá.app'));
     fs.symlinkSync('/Applications', path.join(stage, 'Applications'));
-    run('/usr/bin/hdiutil', 'create', '-quiet', '-ov', '-format', 'UDZO', '-volname', 'Exploraá', '-srcfolder', stage, dmg);
+    // Now and then the disk image is still in use by another part of macOS. A moment later it works.
+    for (let tries = 1; ; tries++) {
+      try { run('/usr/bin/hdiutil', 'create', '-ov', '-format', 'UDZO', '-volname', 'Exploraá', '-srcfolder', stage, dmg); break; } catch (e) {
+        if (tries === 5) throw e;
+        await new Promise((r) => setTimeout(r, tries * 3000));
+      }
+    }
+    run('/usr/bin/hdiutil', 'verify', '-quiet', dmg);
     fs.rmSync(stage, { recursive: true, force: true });
     console.log(dmg);
   }
