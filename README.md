@@ -54,8 +54,6 @@ Exploraá needs macOS 13 or later, on an Apple silicon or Intel Mac.
 
 ### Download
 
-> The first installers are being tested on both kinds of Mac. The links below work as soon as they pass.
-
 | **Apple menu › About This Mac** says | Download |
 | --- | --- |
 | **Chip** Apple M1, M2, M3 or later | [Exploraa-Apple-silicon.dmg](https://github.com/oleg-ryzhov/Exploraa/releases/latest/download/Exploraa-Apple-silicon.dmg) |
