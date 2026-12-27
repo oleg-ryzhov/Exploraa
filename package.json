@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/*.test.js\"",
-    "test:app": "node --test \"test/app/*.test.js\"",
+    "test:app": "node --test --test-concurrency=1 \"test/app/*.test.js\"",
     "test:mac": "node --test \"test/mac/*.test.js\"",
     "icons": "node scripts/icons.mjs",
     "package": "node scripts/package.mjs"

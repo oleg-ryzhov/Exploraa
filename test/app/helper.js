@@ -1,6 +1,5 @@
 // Starts the real app on a throwaway folder and settings, and drives it like a person would.
 import { _electron } from 'playwright-core';
-import electron from 'electron';
 import { deflateSync, crc32 } from 'node:zlib';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,7 +33,7 @@ export async function start(t, settings = {}) {
   if (process.platform !== 'darwin') env.HOME = home;   // macOS has one Trash per account, wherever HOME points
   const packaged = process.env.EXPLORAA_APP;             // test a built app instead of the source
   const app = await _electron.launch({
-    colorScheme: null, executablePath: packaged || electron, env,
+    colorScheme: null, executablePath: packaged || (await import('electron')).default, env,
     args: [...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []), ...(packaged ? [] : [ROOT])],
   });
   const errors = [], shots = process.env.EXPLORAA_SHOTS;    // a folder to keep pictures of the windows in
