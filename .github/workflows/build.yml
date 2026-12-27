@@ -18,7 +18,7 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,6 +29,23 @@ jobs:
       # The next steps run even if a test failed, so that one run shows every problem.
       - run: npm run test:mac
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # Building the converter for older formats takes minutes, so it is kept between runs.
+      - uses: actions/cache@v6
+        id: converter
+        if: ${{ !cancelled() }}
+        with:
+          path: vendor
+          key: converter-${{ runner.os }}-${{ hashFiles('scripts/ffmpeg.sh') }}
+      - name: Build the converter
+        id: ffmpeg
+        if: ${{ !cancelled() }}
+        run: |
+          [ -x vendor/ffmpeg-x64 ] || command -v nasm || brew install --quiet nasm
+          scripts/ffmpeg.sh arm64
+          scripts/ffmpeg.sh x64
+          for a in arm64 x64; do lipo -archs vendor/ffmpeg-$a; otool -L vendor/ffmpeg-$a; done
+          # Only parts of macOS may be needed, nothing that is installed on this machine alone.
+          if otool -L vendor/ffmpeg-arm64 vendor/ffmpeg-x64 | grep -E '^\s' | grep -vE '^\s+(/usr/lib/|/System/Library/)'; then exit 1; fi
       - run: npm run package -- all
         id: package
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -36,7 +53,13 @@ jobs:
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           app="$(echo "$PWD"/dist/*-darwin-arm64/*.app)"
-          EXPLORAA_APP="$app/Contents/MacOS/Exploraa" npm run test:app
+          EXPLORAA_APP="$app/Contents/MacOS/Exploraa" EXPLORAA_SHOTS="$PWD/shots" npm run test:app
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-of-the-tests
+          path: shots
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         with:
           name: Exploraa-for-Mac

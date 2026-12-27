@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Settings } from './settings.js';
 import { buildMenu } from './menu.js';
+import { converting, probe, stopConverting } from './convert.js';
 import { clearPreviews, registerScheme, serve } from './media.js';
 import { describe, listDir, listFolders, mapLimit, measure, search, walk } from './listing.js';
 import { Cancelled, explain, Job, renameItem, renameMany } from './operations.js';
@@ -43,12 +44,13 @@ function secure(win) {
   win.webContents.session.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'fullscreen'));
 }
 
+/** Where a window was last time, unless that screen is gone. */
+const onScreen = (b) => (b && screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80) ? { ...b } : null);
+
 function createWindow({ paths, bounds } = {}) {
   const macButtons = settings.data.windowButtons === 'mac';
   const previous = [...explorers].at(-1);
-  const saved = settings.data.window;
-  const size = bounds || (saved && screen.getAllDisplays().some((d) => saved.x < d.workArea.x + d.workArea.width - 80 && saved.x + saved.width > d.workArea.x + 80
-    && saved.y >= d.workArea.y - 10 && saved.y < d.workArea.y + d.workArea.height - 80) ? { ...saved } : { width: 1180, height: 740 });
+  const size = bounds || onScreen(settings.data.window) || { width: 1180, height: 740 };
   if (previous && !previous.isDestroyed()) { const [x, y] = previous.getPosition(); size.x = x + 28; size.y = y + 28; }
   const win = new BrowserWindow({
     ...size, minWidth: 560, minHeight: 360, show: false, title: 'Exploraá',
@@ -78,7 +80,7 @@ function createWindow({ paths, bounds } = {}) {
 const viewerData = new Map();
 function openViewer(files, index) {
   const win = new BrowserWindow({
-    width: 1080, height: 760, minWidth: 420, minHeight: 320, show: false, backgroundColor: '#1c1c1c', title: 'Exploraá Photos',
+    ...(onScreen(settings.data.viewerWindow) || { width: 1080, height: 760 }), minWidth: 420, minHeight: 320, show: false, backgroundColor: '#1c1c1c', title: 'Exploraá',
     ...(mac.isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
     webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, spellcheck: false },
   });
@@ -87,6 +89,7 @@ function openViewer(files, index) {
   viewerData.set(win.webContents.id, { files, index });
   const id = win.webContents.id;
   win.once('ready-to-show', () => win.show());
+  win.on('close', () => { if (!win.isMaximized() && !win.isFullScreen()) settings.set({ viewerWindow: win.getBounds() }); });
   win.on('closed', () => viewerData.delete(id));
   win.loadURL(`${APP}viewer.html`);
 }
@@ -409,6 +412,8 @@ const api = {
   privacySettings: () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'),
 
   viewer: (_wc, files, index) => { addRecents([files[index].path]); openViewer(files, index); },
+  probe: (_wc, p) => probe(p),
+  converting: () => converting(),
   viewerData: (wc) => ({ ...viewerData.get(wc.id), isMac: mac.isMac, macButtons: settings.data.windowButtons === 'mac' }),
   newWindow: (_wc, paths) => { createWindow({ paths }); },
   window: (wc, action) => {
@@ -472,7 +477,7 @@ app.on('before-quit', (e) => {
     for (const j of jobs.values()) j.cancel();
   }
 });
-app.on('will-quit', () => { settings?.flush(); globalShortcut.unregisterAll(); });
+app.on('will-quit', () => { stopConverting(); settings?.flush(); globalShortcut.unregisterAll(); });
 
 app.whenReady().then(async () => {
   session.defaultSession.setSpellCheckerEnabled(false);

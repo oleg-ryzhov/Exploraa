@@ -115,7 +115,7 @@ export function settingsDialog(app) {
       flip('compact', 'Compact view', 'Less space between items'),
       h('h4', {}, 'Opening'),
       pick('startPage', 'New tabs open', null, places), flip('restoreTabs', 'Reopen tabs from last time'), flip('singleClick', 'Open items with a single click'),
-      flip('photoViewer', 'Open photos in Exploraá', 'Flip through the whole folder with the arrow keys'),
+      flip('photoViewer', 'Open photos, videos and music in Exploraá', 'Move through the whole folder with the arrow keys'),
       flip('globalShortcut', 'Open a window from any app', 'Ctrl+Alt+E', (ok, box) => { if (!ok) { box.checked = false; app.set({ globalShortcut: false }); toast('Another app already uses Ctrl+Alt+E.'); } }),
       h('h4', {}, 'Files and folders'),
       flip('showHidden', 'Show hidden items'), flip('showExtensions', 'Show file name extensions'), flip('foldersFirst', 'Keep folders above files'), flip('folderSizes', 'Show folder sizes', 'Measured in the background'),

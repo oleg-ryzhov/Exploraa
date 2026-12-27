@@ -31,7 +31,9 @@ test('the window', async (t) => {
   });
 
   await t.test('the preview pane resizes and keeps its size', async () => {
-    await run('previewPane');
+    // It is there from the start. The command closes it and brings it back.
+    await run('previewPane'); await until(width, same(0));
+    await run('previewPane'); await until(width, (w) => w > 0);
     await item('Photo 3.png').click();
     await until(() => page.locator('#sidepane img').first().evaluate((i) => i.naturalWidth), Boolean);
     const before = await width(), b = await page.locator('#split-right').boundingBox();

@@ -3,7 +3,7 @@ import { api, dirname, h } from './dom.js';
 import { fmtDate, fmtSize } from './format.js';
 import { showMenu } from './popup.js';
 import { iconFor } from './file-icons.js';
-import { kindOf } from '../shared/types.js';
+import { isMedia } from '../shared/types.js';
 import * as dnd from './dnd.js';
 
 function card(app, loc, detail, extra) {
@@ -34,7 +34,7 @@ export function homePage(app) {
 function row(app, e, at) {
   const location = () => app.go(dirname(e.path), { select: [e.path] });
   const open = () => {
-    if (kindOf(e) === 'image' && app.settings.photoViewer) openPhoto(app, e); else app.attempt('This file couldn’t be opened', () => api.open([e.path]));
+    if (isMedia(e) && app.settings.photoViewer) openMedia(app, e); else app.attempt('This file couldn’t be opened', () => api.open([e.path]));
   };
   return h('button', {
     class: 'recent', title: app.pretty(e.path), onclick: () => (e.isDir ? app.go(e.path) : open()),
@@ -48,10 +48,10 @@ function row(app, e, at) {
   }, h('span', {}, h('img', { src: iconFor(e, 16, app.knownByPath), alt: '' }), h('span', { style: { color: 'inherit' } }, e.name)), h('span', {}, app.pretty(dirname(e.path))), h('span', {}, fmtDate(at)));
 }
 
-/** A photo opened from Recent still gets its whole folder behind it. */
-async function openPhoto(app, e) {
+/** A photo, video or song opened from Recent still gets its whole folder behind it. */
+async function openMedia(app, e) {
   const all = await api.list(dirname(e.path), { hidden: false }).catch(() => [e]);
-  const list = (Array.isArray(all) ? all : all.entries).filter((x) => kindOf(x) === 'image' && !x.broken).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const list = (Array.isArray(all) ? all : all.entries).filter(isMedia).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const i = list.findIndex((x) => x.path === e.path);
   api.viewer((i < 0 ? [e] : list).map(({ path, name, ext, mtime, size }) => ({ path, name, ext, mtime, size })), Math.max(0, i));
 }

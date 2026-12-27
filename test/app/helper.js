@@ -37,7 +37,7 @@ export async function start(t, settings = {}) {
     colorScheme: null, executablePath: packaged || electron, env,
     args: [...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []), ...(packaged ? [] : [ROOT])],
   });
-  const errors = [];
+  const errors = [], shots = process.env.EXPLORAA_SHOTS;    // a folder to keep pictures of the windows in
   const watch = (p) => p.on('pageerror', (e) => errors.push(e.stack || String(e)));
   app.on('window', watch);
   const page = await app.firstWindow(); watch(page);
@@ -49,6 +49,7 @@ export async function start(t, settings = {}) {
   const names = () => page.evaluate(() => window.app.tab.items.map((e) => e.name));
   return {
     app, page, errors, at, names,
+    shot: async (name, p = page) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await p.screenshot({ path: path.join(shots, `${name}.png`) }); } },
     go: async (p) => { await page.evaluate((x) => window.app.go(x), p); await page.waitForFunction((x) => window.app.tab.loc === x && window.app.tab.loaded, p); },
     selected: () => page.evaluate(() => window.app.selection().map((e) => e.name)),
     run: (command) => page.evaluate((c) => { window.app.run(c); }, command),

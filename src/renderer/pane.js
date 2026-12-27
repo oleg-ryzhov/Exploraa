@@ -2,7 +2,8 @@
 import { api, clamp, dirname, fileURL, h, splitter } from './dom.js';
 import { fmtCount, fmtLongDate, fmtSize } from './format.js';
 import { iconFor } from './file-icons.js';
-import { WEB_AUDIO, WEB_IMAGES, WEB_VIDEOS, kindOf, typeName } from '../shared/types.js';
+import { player } from './player.js';
+import { WEB_IMAGES, isMedia, kindOf, typeName } from '../shared/types.js';
 
 const TEXT = new Set(['text', 'code']);
 
@@ -11,14 +12,18 @@ export class SidePane {
     this.app = app;
     this.el = document.getElementById('sidepane');
     this.split = document.getElementById('split-right');
-    const width = (w) => { app.settings.paneWidth = clamp(Math.round(w), 200, Math.max(200, innerWidth - (app.settings.showSidebar ? app.settings.sidebarWidth : 0) - 260)); this.el.style.width = `${app.settings.paneWidth}px`; };
+    const width = (w) => { app.settings.paneWidth = this.fit(Math.round(w)); this.el.style.width = `${app.settings.paneWidth}px`; };
     splitter(this.split, { start: () => this.el.offsetWidth, move: (from, dx) => width(from - dx), end: () => app.set({ paneWidth: app.settings.paneWidth }), reset: () => app.set({ paneWidth: 340 }) });
     this.resize();
+    addEventListener('resize', () => this.resize());
   }
+  /** The pane may take most of the window, but the files always keep some room. */
+  fit(w) { const s = this.app.settings; return clamp(w, 200, Math.max(200, innerWidth - (s.showSidebar ? s.sidebarWidth : 0) - 260)); }
+  /** A small window shows a narrower pane; the width you chose comes back with the room for it. */
   resize() {
     const { sidePane, paneWidth } = this.app.settings;
     this.el.hidden = this.split.hidden = !sidePane;
-    this.el.style.width = `${paneWidth}px`;
+    this.el.style.width = `${this.fit(paneWidth)}px`;
   }
 
   update() {
@@ -35,7 +40,7 @@ export class SidePane {
     else if (sel.length === 1) this.preview(sel[0], current);
     else this.el.replaceChildren(h('div', { class: 'pane-stage' }, h('p', { class: 'pane-empty' }, sel.length ? `${fmtCount(sel.length)} selected` : 'Select a file to preview.')));
   }
-  stop() { for (const m of this.el.querySelectorAll('video, audio')) { m.pause(); m.removeAttribute('src'); m.load(); } }
+  stop() { this.media?.stop(); this.media = null; }
 
   preview(e, current) {
     const kind = kindOf(e), stage = h('div', { class: 'pane-stage' }), url = fileURL('file', e.path, `?v=${e.mtime}`);
@@ -55,8 +60,8 @@ export class SidePane {
       stage.classList.add('photo');
       const img = h('img', { src: WEB_IMAGES.has(e.ext) ? url : fileURL('image', e.path, `?v=${e.mtime}`), alt: e.name, title: 'Double-click to open', ondblclick: () => this.app.openEntries([e]), onerror: () => thumb() });
       stage.append(img);
-    } else if (kind === 'video' && WEB_VIDEOS.has(e.ext)) stage.append(h('video', { src: url, controls: true, preload: 'metadata', onerror: thumb }));
-    else if (kind === 'audio' && WEB_AUDIO.has(e.ext)) stage.append(h('div', { class: 'pane-empty' }, h('img', { src: iconFor(e, 96, this.app.knownByPath), alt: '', style: { width: '96px', display: 'block', margin: '0 auto 16px' } }), h('audio', { src: url, controls: true, preload: 'metadata', style: { maxWidth: '100%' } })));
+    } else if (kind === 'video') stage.append((this.media = player(e, { fail: () => current() && thumb() })).el);
+    else if (kind === 'audio') stage.append(h('div', { class: 'pane-empty' }, h('img', { src: iconFor(e, 96, this.app.knownByPath), alt: '', style: { width: '96px', display: 'block', margin: '0 auto 16px' } }), (this.media = player(e, { fail: () => current() && fallback() })).el));
     else if (kind === 'pdf') stage.append(h('iframe', { src: `${url}#toolbar=0&navpanes=0&view=FitH`, title: e.name }));
     else if (TEXT.has(kind) || (kind === 'file' && e.size < 2e6)) {
       api.readText(e.path).then((r) => {
@@ -65,7 +70,8 @@ export class SidePane {
         stage.append(h('pre', { tabindex: '0' }, r.text || '(empty file)', r.truncated ? '\n\n… Only the beginning is shown.' : ''));
       }, fallback);
     } else thumb();
-    this.el.replaceChildren(stage, h('div', { class: 'pane-info' }, h('h3', {}, e.name), h('small', { style: { color: 'var(--dim)' } }, [typeName(e), e.isDir ? null : fmtSize(e.size)].filter(Boolean).join(' · '))));
+    this.el.replaceChildren(stage, h('div', { class: 'pane-info' }, h('h3', {}, e.name), h('small', { style: { color: 'var(--dim)' } }, [typeName(e), e.isDir ? null : fmtSize(e.size)].filter(Boolean).join(' · ')),
+      isMedia(e) && this.app.settings.photoViewer ? h('p', {}, h('button', { class: 'btn', onclick: () => { this.media?.el.pause(); this.app.openEntries([e]); } }, 'Open in a large window')) : null));
   }
 
   async details(sel, current) {

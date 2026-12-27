@@ -7,26 +7,27 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { extOf, WEB_IMAGES } from '../shared/types.js';
+import { extOf, kindOf, WEB_IMAGES } from '../shared/types.js';
+import { convert, still } from './convert.js';
 import { isMac, run } from './mac.js';
 
 const SRC = path.resolve(import.meta.dirname, '..');
 const MIME = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg',
   gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif', pdf: 'application/pdf',
-  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
-  flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', qt: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', '3gp': 'video/3gpp', ogv: 'video/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', m4b: 'audio/mp4', m4r: 'audio/mp4',
 };
 // Never let a person's file run as a page or script inside the app.
 const PREVIEWABLE = /^(image|video|audio)\/|^application\/pdf$/;
 
 export const CSP = [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
-  'img-src exploraa: data: blob:', 'media-src exploraa:', 'frame-src exploraa:', "connect-src 'self'", "base-uri 'none'", "form-action 'none'",
+  'img-src exploraa: data: blob:', 'media-src exploraa: blob:', 'frame-src exploraa:', "connect-src 'self' exploraa://convert", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
 export function registerScheme() {
-  protocol.registerSchemesAsPrivileged([{ scheme: 'exploraa', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+  protocol.registerSchemesAsPrivileged([{ scheme: 'exploraa', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 }
 
 const cache = new Map();   // thumbnails, least recently used first
@@ -61,7 +62,7 @@ async function makeThumb(file, size) {
       return (k < 1 ? img.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'good' }) : img).toPNG();
     }
   }
-  return null;
+  return kindOf({ name: path.basename(file) }) === 'video' ? still(file, size) : null;
 }
 
 async function thumb(file, size, stamp) {
@@ -76,8 +77,13 @@ async function thumb(file, size, stamp) {
 }
 
 /** HEIC, TIFF and camera RAW files are converted once by macOS and cached. */
-async function converted(file) {
+const underway = new Map();    // the same picture can be asked for twice at once
+function converted(file) {
   if (!isMac) return null;
+  if (!underway.has(file)) underway.set(file, toJpeg(file).finally(() => underway.delete(file)));
+  return underway.get(file);
+}
+async function toJpeg(file) {
   const st = await fs.stat(file);
   const dir = path.join(app.getPath('temp'), 'exploraa-previews');
   const out = path.join(dir, `${createHash('sha1').update(`${file}|${st.mtimeMs}|${st.size}`).digest('hex')}.jpg`);
@@ -128,8 +134,13 @@ export function serve() {
       }
       if (url.host === 'file') return await serveFile(file, request);
       if (url.host === 'image') {
-        const src = WEB_IMAGES.has(extOf(path.basename(file))) ? file : await converted(file);
+        // `convert` is for a file whose name says JPEG but which holds something else.
+        const src = WEB_IMAGES.has(extOf(path.basename(file))) && !url.searchParams.has('convert') ? file : await converted(file);
         return src ? await serveFile(src, request) : new Response(null, { status: 415 });
+      }
+      if (url.host === 'convert') {
+        const ask = url.searchParams, out = convert(file, Math.max(0, Number(ask.get('t')) || 0), { video: ask.get('v') === '1', audio: ask.get('a') === '1' });
+        return new Response(out && Readable.toWeb(out), { status: out ? 200 : 415, headers: { 'content-type': 'video/mp4', 'cache-control': 'no-store', 'access-control-allow-origin': 'exploraa://app' } });
       }
     } catch (e) { return new Response(null, { status: e.code === 'ENOENT' ? 404 : 500 }); }
     return new Response(null, { status: 404 });

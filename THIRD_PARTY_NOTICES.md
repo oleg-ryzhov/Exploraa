@@ -60,3 +60,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Electron includes Chromium, Node.js and other components. Their licences are in the
 `LICENSES.chromium.html` file of each [Electron release](https://github.com/electron/electron/releases).
+
+## FFmpeg
+
+Converts video and sound formats that the built-in player can't play. https://ffmpeg.org
+
+Exploraá.app contains a separate, unmodified FFmpeg 8.1.4 program, `Contents/MacOS/ffmpeg`, under the
+GNU Lesser General Public License, version 2.1 or later. None of FFmpeg's GPL or non-free parts are used.
+
+- The licence is in `Contents/Resources/FFMPEG-LICENSE.txt` inside the app.
+- The source is at https://github.com/FFmpeg/FFmpeg/tree/n8.1.4 (commit `b591b1fc0f69af869a2462963b96ef8aeeb456b6`).
+- [`scripts/ffmpeg.sh`](scripts/ffmpeg.sh) downloads that source and builds the program, with every option used.
+  You may replace the program in the app with your own build.

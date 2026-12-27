@@ -12,8 +12,9 @@ Exploraá takes over from Finder for everyday work with files. The layout, the m
 
 | Problem | In Exploraá |
 | --- | --- |
-| Finder's preview is glitchy and hard to resize | A preview pane with a draggable edge. It keeps its width in every folder and after a restart. |
-| Opening one photo shows only that photo | Open any photo and step through the whole folder with the arrow keys. Nothing to select first. |
+| Finder's preview is glitchy and hard to resize | A preview pane next to your files, as wide as you drag it. It keeps its width in every folder and after a restart. |
+| Opening one photo shows only that photo | Open any picture, video or song and go through the whole folder with the arrow keys. Nothing to select first. |
+| Older videos and music don't open in QuickTime | WMV, AVI, MKV, MPEG, camcorder files, WMA and more play in the same viewer. Nothing else to install. |
 | No cut and paste for files in Finder's Edit menu | `Ctrl+X` and `Ctrl+V` move files. |
 | Enter renames instead of opening | `Enter` opens and `F2` renames. |
 | Finder mixes folders and files | Folders come first. You can turn this off. |
@@ -28,7 +29,7 @@ Exploraá takes over from Finder for everyday work with files. The layout, the m
 - **Tabs and windows**, with reopening of closed tabs and, if you like, of last time's tabs
 - **Eight views**, from extra large icons to details, with grouping, sorting and columns you can resize
 - **Preview and details panes** for pictures, video, sound, PDF and text; Quick Look with the space bar
-- **Photo viewer** with zoom, rotate, slide show and a filmstrip
+- **Viewer** for pictures, videos and music in its own window, with arrow keys, zoom, rotate, slide show and a filmstrip
 - **Gallery** of the pictures in the folders you choose
 - **Search as you type**, with filters such as `kind:photo size:>5mb date:2026-03`
 - **Address bar** you can click through or type into
@@ -39,9 +40,9 @@ Exploraá takes over from Finder for everyday work with files. The layout, the m
 - **Light and dark** themes, and window buttons on the right or the left
 - **Private**: no account, no tracking, and no internet connection
 
-| Photos and the preview pane | Photo viewer |
+| Photos and the preview pane | Viewer |
 | --- | --- |
-| ![Photo folder with the preview pane](docs/images/photos.png) | ![Photo viewer](docs/images/viewer.png) |
+| ![Photo folder with the preview pane](docs/images/photos.png) | ![Viewer](docs/images/viewer.png) |
 | **Right-click menu** | **Dark theme** |
 | ![Right-click menu](docs/images/menu.png) | ![Home page in the dark theme](docs/images/dark.png) |
 
@@ -62,6 +63,8 @@ git clone https://github.com/oleg-ryzhov/Exploraa.git
 ```bash
 cd Exploraa && npm install && npm run package
 ```
+
+The first time, this also builds the converter for older video formats, which takes a few minutes. It needs Apple's command line tools (`xcode-select --install`), and [`nasm`](https://www.nasm.us) for an Intel build.
 
 The app and a `.dmg` are now in the `dist` folder. Open the `.dmg` and drag Exploraá to Applications.
 
@@ -90,12 +93,12 @@ npm start
 | `npm run package` | Builds the app for this Mac; add `-- all` for both Apple silicon and Intel |
 | `npm run icons` | Regenerates the toolbar icons |
 
-The app is written in plain JavaScript on [Electron](https://www.electronjs.org), with no other libraries at run time and no build step.
+The app is written in plain JavaScript on [Electron](https://www.electronjs.org), with no other libraries at run time and no build step. Video and sound that Electron can't play goes through a small [FFmpeg](https://ffmpeg.org) program inside the app, built by `scripts/ffmpeg.sh`.
 
 | Folder | Contents |
 | --- | --- |
-| `src/main` | Files, clipboard, Trash, thumbnails and settings |
-| `src/renderer` | Everything you see: the window, views, panes, dialogs and the photo viewer |
+| `src/main` | Files, clipboard, Trash, thumbnails, video conversion and settings |
+| `src/renderer` | Everything you see: the window, views, panes, dialogs and the viewer |
 | `src/shared` | File types and the search syntax |
 | `test` | Tests |
 | `docs` | User guide and pictures |

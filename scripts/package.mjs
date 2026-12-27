@@ -10,12 +10,17 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
 const asked = process.argv[2] || (process.platform === 'darwin' ? process.arch : 'all');
 const access = (what) => `Exploraá shows and organises the files in ${what}.`;
 
+const archs = asked === 'all' ? ['arm64', 'x64'] : [asked], mac = process.platform === 'darwin';
+// Plays the formats the built-in player can't. It can only be built on a Mac.
+if (mac) for (const arch of archs) execFileSync(path.join(root, 'scripts/ffmpeg.sh'), [arch], { stdio: 'inherit' });
+else console.warn('Not on a Mac: this app is built without the converter for older video and sound formats.');
+
 const folders = await packager({
-  dir: root, out: path.join(root, 'dist'), overwrite: true, platform: 'darwin', arch: asked === 'all' ? ['arm64', 'x64'] : asked,
+  dir: root, out: path.join(root, 'dist'), overwrite: true, platform: 'darwin', arch: archs,
   name: 'Exploraá', executableName: 'Exploraa', appBundleId: 'io.github.oleg-ryzhov.exploraa', appCategoryType: 'public.app-category.utilities',
   appVersion: pkg.version, icon: path.join(root, 'build/icon.icns'), asar: true, quiet: true,
-  ignore: [/^\/(dist|docs|test|scripts|build|node_modules|\.github)($|\/)/, /^\/(\.git|\.gitignore|package-lock\.json|README\.md|THIRD_PARTY_NOTICES\.md)$/, /\.log$/],
-  extraResource: [path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(root, 'node_modules/electron/dist/LICENSES.chromium.html')],
+  ignore: [/^\/(dist|docs|test|scripts|build|vendor|node_modules|\.github)($|\/)/, /^\/(\.git|\.gitignore|package-lock\.json|README\.md|THIRD_PARTY_NOTICES\.md)$/, /\.log$/],
+  extraResource: [path.join(root, 'THIRD_PARTY_NOTICES.md'), path.join(root, 'node_modules/electron/dist/LICENSES.chromium.html'), ...(mac ? [path.join(root, 'vendor/FFMPEG-LICENSE.txt')] : [])],
   extendInfo: {
     CFBundleDocumentTypes: [{ CFBundleTypeName: 'Folder', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['public.folder'] }],
     NSDesktopFolderUsageDescription: access('your Desktop folder'),
@@ -34,8 +39,11 @@ for (const folder of folders) {
   const named = info.replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*/, '$1Exploraá');
   if (named === info) throw new Error('Info.plist has no display name to change');
   fs.writeFileSync(plist, named);
-  if (process.platform === 'darwin') {
+  if (mac) {
     const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' });
+    const converter = path.join(app, 'Contents/MacOS/ffmpeg');
+    fs.copyFileSync(path.join(root, `vendor/ffmpeg-${arch}`), converter); fs.chmodSync(converter, 0o755);
+    run('/usr/bin/codesign', '--force', '--sign', '-', converter);
     run('/usr/bin/codesign', '--force', '--deep', '--sign', '-', app);
     run('/usr/bin/codesign', '--verify', '--deep', '--strict', app);
     const dmg = path.join(root, 'dist', `Exploraa-${pkg.version}-${arch}.dmg`), stage = path.join(root, 'dist', `dmg-${arch}`);

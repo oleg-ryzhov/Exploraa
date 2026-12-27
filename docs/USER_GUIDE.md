@@ -9,7 +9,7 @@
 - [Renaming](#renaming)
 - [Views, sorting and columns](#views-sorting-and-columns)
 - [Preview and details panes](#preview-and-details-panes)
-- [Photos](#photos)
+- [Pictures, videos and music](#pictures-videos-and-music)
 - [Search](#search)
 - [ZIP files](#zip-files)
 - [Settings](#settings)
@@ -39,7 +39,9 @@ To have it always at hand, right-click its icon in the Dock and choose **Options
 - **Sidebar**: Home, Gallery, your pinned folders, This Mac with your disks, and the Trash.
 - **Status bar**: the number of items, the size of the selection, free space, and buttons for the details and large icons views.
 
-You can drag the edges of the sidebar and of the pane on the right.
+- **Preview pane**, on the right: shows the selected file. See [below](#preview-and-details-panes).
+
+Drag the edges of the sidebar and of the preview pane to make them wider or narrower.
 
 **Home** shows pinned folders and recently opened files. **This Mac** shows your folders and disks with their free space.
 
@@ -137,36 +139,55 @@ In the details view:
 
 ![A photo folder with the preview pane open](images/photos.png)
 
-- `Alt+P` shows the **preview pane** with pictures, video, sound, PDF and text files. For other types you see the picture macOS has for them.
-- `Alt+Shift+P` shows the **details pane** with the size, dates and other facts.
+The **preview pane** is on the right from the start. Click a file once to see it there: pictures, videos, music, PDF and text files. For other types you see the picture macOS has for them.
 
-Drag the edge of the pane to resize it. The width stays the same in every folder and tab, and after a restart.
+- **Resize it** by dragging its left edge. The picture grows with it. The width stays the same in every folder and tab, and after a restart. Double-click the edge for the normal width.
+- **Open in a large window** below a picture, video or song opens it in the [viewer](#pictures-videos-and-music).
+- `Alt+P` hides the pane and brings it back.
+- `Alt+Shift+P` shows the **details pane** instead, with the size, dates and other facts.
 
 `Space` opens Quick Look for the selected file.
 
-## Photos
+## Pictures, videos and music
 
-![The photo viewer](images/viewer.png)
+![The viewer](images/viewer.png)
 
-Double-click any photo or video. The viewer opens on it, with the rest of the folder in the same order as in the window. You don't have to select them.
+Double-click any picture, video or song. It opens in a new window, and videos and songs start playing. Press `→` for the next file in the folder and `←` for the previous one, whatever kind it is. The order is the same as in the main window, and you don't have to select anything first. The arrows at the edges of the window do the same with the mouse.
+
+To go through only some of the files, select those and press `Enter`.
 
 | Key | Does |
 | --- | --- |
-| `←` `→` | Previous, next |
+| `←` `→` or `↑` `↓` | Previous, next |
+| `Space` | Play and pause a video or song; next picture |
+| `Shift+←` `Shift+→` | Back or forward 10 seconds in a video or song |
 | `Home` `End` | First, last |
 | `+` `-` or scroll | Zoom |
 | `0` | Fit to the window |
 | `F11` | Full screen |
-| `Ctrl+C` | Copy the photo |
+| `Ctrl+C` | Copy the file |
 | `Delete` | Move to the Trash and show the next one |
-| `Space` | Next photo, or play and pause a video |
 | `Esc` | Close |
 
-If you delete a photo by mistake, go back to the main window and press `Ctrl+Z`.
+The viewer opens at the size and place where you last closed it.
+
+If you delete a file by mistake, go back to the main window and press `Ctrl+Z`.
 
 The buttons at the top also rotate, start a slide show, show or hide the strip of pictures, and show the file in its folder. Rotating changes only what you see, not the file.
 
-If you would rather use Preview or Photos, turn off **Open photos in Exploraá** in Settings. **Open in default app** in the right-click menu does it for one file.
+**What it can show**
+
+| | |
+| --- | --- |
+| Pictures | JPEG, PNG, GIF, WebP, HEIC, TIFF, BMP and most cameras' raw files |
+| Videos | MP4, MOV, M4V, AVI, WMV, MKV, WebM, MPEG, VOB, 3GP, FLV, and MTS or M2TS from camcorders |
+| Music and sound | MP3, M4A, AAC, WAV, FLAC, OGG, WMA, AIFF and audiobooks (M4B) |
+
+Older formats are converted while they play. The file itself never changes. They may take a second or two to start.
+
+If a file is damaged or can't be shown, the viewer says so and offers to open it in another app. The arrow keys still take you on to the next one. Films and songs with copy protection, such as rentals from Apple, only play in Apple's own apps.
+
+If you would rather use Preview, QuickTime or Music, turn off **Open photos, videos and music in Exploraá** in Settings. **Open in default app** in the right-click menu does it for one file.
 
 **Gallery** in the sidebar shows all pictures from your Pictures folder, newest first. Add or remove folders in **Settings › Gallery folders**. Photos kept inside the library of Apple's Photos app aren't shown.
 
@@ -205,7 +226,7 @@ Open them with `Ctrl+,` or from the **···** menu.
 | New tabs open | The page or folder you start with |
 | Reopen tabs from last time | Starts where you left off |
 | Open items with a single click | Instead of a double-click |
-| Open photos in Exploraá | Turn off to use your default app |
+| Open photos, videos and music in Exploraá | Turn off to use your default apps |
 | Open a window from any app | `Ctrl+Alt+E` works everywhere, like `Win+E` |
 | Show hidden items | Also `Ctrl+Shift+.` |
 | Show file name extensions | On by default |

@@ -17,21 +17,22 @@ export const DEFAULTS = {
   foldersFirst: true,
   folderSizes: false,
   globalShortcut: false,
-  photoViewer: true,          // open pictures in Exploraá's own viewer
+  photoViewer: true,          // open pictures, videos and music in Exploraá's own viewer
   showSidebar: true,
-  sidePane: '',               // '' | preview | details
+  sidePane: 'preview',        // '' | preview | details
   sidebarWidth: 232,
   paneWidth: 340,
   defaultView: { mode: 'details', sort: 'name', desc: false, group: 'none' },
   folderViews: {},
   columns: [
-    { id: 'name', width: 320 }, { id: 'mtime', width: 160 }, { id: 'type', width: 160 }, { id: 'size', width: 100 },
+    { id: 'name', width: 250 }, { id: 'mtime', width: 140 }, { id: 'type', width: 130 }, { id: 'size', width: 76 },   // fit next to the preview pane
   ],
   pinned: null,               // filled with the standard folders on first run
   galleryFolders: null,
   recents: [],
   session: [],
   window: null,
+  viewerWindow: null,
 };
 
 export class Settings {

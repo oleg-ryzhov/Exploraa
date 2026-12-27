@@ -1,17 +1,20 @@
-// The photo viewer. Opening one picture brings the whole folder along.
+// The viewer for pictures, videos and music. Opening one file brings the whole folder along.
 import { api, clamp, fileURL, h, icon } from './dom.js';
-import { WEB_IMAGES, WEB_VIDEOS } from '../shared/types.js';
+import { typeIcon } from './file-icons.js';
+import { player } from './player.js';
+import { WEB_IMAGES, kindOf } from '../shared/types.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), strip = $('strip'), root = document.documentElement;
 const data = await api.viewerData();
 const { files } = data;
 let at = clamp(data.index || 0, 0, files.length - 1), pic = null;
-let zoom = 1, x = 0, y = 0, turn = 0, fitted = true, playing = null, showStrip = true;
+let zoom = 1, x = 0, y = 0, turn = 0, fitted = true, playing = null, showStrip = true, media = null;
 
 root.classList.toggle('mac-buttons', data.isMac && data.macButtons);
-const isVideo = (f) => WEB_VIDEOS.has(f.ext);
-const source = (f) => fileURL(isVideo(f) || WEB_IMAGES.has(f.ext) ? 'file' : 'image', f.path, `?v=${f.mtime}`);
+const isPicture = (f) => kindOf(f) === 'image';
+const source = (f) => fileURL(WEB_IMAGES.has(f.ext) ? 'file' : 'image', f.path, `?v=${f.mtime}`);
+const cover = (f) => { const img = h('img', { src: fileURL('thumb', f.path, `?s=512&v=${f.mtime}`), alt: '', draggable: false, onerror: () => { img.onerror = null; img.src = typeIcon('audio', f.ext); } }); return img; };
 
 /* ---------- buttons ---------- */
 
@@ -33,33 +36,40 @@ const next = h('button', { id: 'next', class: 'step', 'aria-label': 'Next', oncl
 function show() {
   const f = files[at];
   if (!f) { api.window('close'); return; }
-  stage.querySelector('video')?.pause();
+  media?.stop(); media = null;
   $('name').textContent = f.name; $('count').textContent = `${at + 1} of ${files.length}`;
   document.title = f.name;
   previous.hidden = at === 0; next.hidden = at === files.length - 1;
   turn = 0; fitted = true;
-  for (const k of ['in', 'out', 'left', 'right']) tools[k].disabled = isVideo(f);
-  level.disabled = isVideo(f);
-  if (isVideo(f)) {
+  for (const k of ['in', 'out', 'left', 'right']) tools[k].disabled = !isPicture(f);
+  level.disabled = !isPicture(f);
+  stage.classList.remove('pan');
+  if (!isPicture(f)) {
     pic = null;
-    stage.replaceChildren(h('video', { src: source(f), controls: true, autoplay: true, onerror: () => problem(f), onended: () => { if (playing) step(1, true); } }), previous, next);
+    media = player(f, { autoplay: true, fail: () => { if (files[at] === f) problem(f); } });
+    media.el.addEventListener('ended', () => { if (playing) step(1, true); });
+    stage.replaceChildren(kindOf(f) === 'video' ? media.el : h('div', { id: 'song' }, cover(f), h('div', {}, f.name), media.el), previous, next);
   } else {
     const img = h('img', { alt: f.name, draggable: false });
     pic = img;
-    const old = [...stage.querySelectorAll('img')].at(-1);
+    const old = [...stage.querySelectorAll(':scope > img')].find((i) => !i.style.visibility);
     img.addEventListener('load', () => { if (pic !== img) return; old?.remove(); img.style.visibility = ''; layout(); });
-    img.addEventListener('error', () => { if (pic === img) problem(f); });
+    img.addEventListener('error', () => {
+      if (pic !== img) return;
+      // The name can say JPEG while the file holds something else; macOS looks inside.
+      if (data.isMac && !img.dataset.again) { img.dataset.again = 1; img.src = fileURL('image', f.path, `?v=${f.mtime}&convert=1`); } else problem(f);
+    });
     img.style.visibility = 'hidden';
     // The last picture stays up until the new one is ready, so there is no flash.
     stage.replaceChildren(...[old, img, previous, next].filter(Boolean));
     img.src = source(f);
   }
   drawStrip();
-  for (const n of [at + 1, at - 1]) if (files[n] && !isVideo(files[n])) new Image().src = source(files[n]);
+  for (const n of [at + 1, at - 1]) if (files[n] && isPicture(files[n])) new Image().src = source(files[n]);
   if (playing) schedule();
 }
 function problem(f) {
-  pic = null;
+  pic = null; media = null;
   stage.replaceChildren(h('div', { id: 'problem' }, h('div', {}, `“${f.name}” can’t be shown.`), h('button', { onclick: () => api.open([f.path]).catch(() => {}) }, 'Open in default app')), previous, next);
 }
 
@@ -69,7 +79,7 @@ function drawStrip() {
   if (strip.hidden) return;
   const from = clamp(at - 30, 0, Math.max(0, files.length - 61)), have = new Map([...strip.children].map((el) => [el.dataset.path, el]));
   strip.replaceChildren(...files.slice(from, from + 61).map((f) => {
-    const el = have.get(f.path) || h('button', { tabindex: '-1', title: f.name, data: { path: f.path }, onclick: () => { at = files.indexOf(f); show(); } }, h('img', { src: fileURL('thumb', f.path, `?s=128&v=${f.mtime}`), alt: '', draggable: false, loading: 'lazy', onerror: (e) => e.target.remove() }), isVideo(f) ? icon('play', 16) : null);
+    const el = have.get(f.path) || h('button', { tabindex: '-1', title: f.name, data: { path: f.path }, onclick: () => { at = files.indexOf(f); show(); } }, h('img', { src: fileURL('thumb', f.path, `?s=128&v=${f.mtime}`), alt: '', draggable: false, loading: 'lazy', onerror: (e) => { e.target.onerror = null; e.target.src = typeIcon(kindOf(f), f.ext); } }), kindOf(f) === 'video' ? icon('play', 16) : null);
     el.classList.toggle('on', f === files[at]);
     return el;
   }));
@@ -135,7 +145,7 @@ function step(by, wrap) {
   show();
 }
 let timer;
-function schedule() { clearTimeout(timer); if (!isVideo(files[at])) timer = setTimeout(() => step(1, true), 4000); }
+function schedule() { clearTimeout(timer); if (isPicture(files[at])) timer = setTimeout(() => step(1, true), 4000); }
 function slideshow(on) {
   playing = on;
   document.body.classList.toggle('show', on);
@@ -157,11 +167,11 @@ async function trash() {
 function note(text) { $('count').textContent = text; setTimeout(() => { if (files[at]) $('count').textContent = `${at + 1} of ${files.length}`; }, 2600); }
 
 const KEYS = {
-  ArrowRight: () => step(1), ArrowLeft: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), Home: () => { at = 0; show(); }, End: () => { at = files.length - 1; show(); },
+  ArrowRight: () => step(1), ArrowLeft: () => step(-1), ArrowDown: () => step(1), ArrowUp: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), Home: () => { at = 0; show(); }, End: () => { at = files.length - 1; show(); },
   '+': () => zoomBy(1.25), '=': () => zoomBy(1.25), '-': () => zoomBy(1 / 1.25), 0: fit, 1: () => zoomTo(1), z: () => level.click(),
   r: () => rotate(90), R: () => rotate(-90), t: () => tools.strip.click(), F5: () => slideshow(!playing), F11: () => api.window('fullscreen'), f: () => api.window('fullscreen'), Delete: trash,
   Escape: () => { if (playing) slideshow(false); else if (root.classList.contains('fullscreen')) api.window('fullscreen'); else api.window('close'); },
-  ' ': () => { const v = stage.querySelector('video'); if (v) { if (v.paused) v.play(); else v.pause(); } else if (playing) slideshow(false); else step(1); },
+  ' ': () => { const v = media?.el; if (v) { if (v.paused) v.play(); else v.pause(); } else if (playing) slideshow(false); else step(1); },
 };
 addEventListener('keydown', (e) => {
   if (e.altKey || (e.shiftKey && e.key === 'Delete')) return;
@@ -170,10 +180,11 @@ addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'w') { e.preventDefault(); api.window('close'); return; }
   if (mod && (e.key === 'Backspace' || e.key.toLowerCase() === 'd')) { e.preventDefault(); trash(); return; }
   if (mod && !['+', '=', '-', '0'].includes(e.key)) return;
-  if (e.target.tagName === 'VIDEO' && ['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.target.blur();
+  if (media && e.shiftKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); media.el.currentTime += e.key === 'ArrowLeft' ? -10 : 10; return; }
+  if (e.key === ' ' && e.target.tagName === 'BUTTON' && !e.target.closest('#strip, .step')) return;
   const run = KEYS[e.key];
-  if (run) { e.preventDefault(); run(); }
-});
+  if (run) { e.preventDefault(); e.stopPropagation(); run(); }
+}, true);     // before the controls of a video can take the arrow keys for themselves
 
 let idle;
 addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idle); if (playing || root.classList.contains('fullscreen')) idle = setTimeout(() => document.body.classList.add('idle'), 2200); });

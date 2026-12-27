@@ -4,7 +4,7 @@ import { collator, fmtCount, groupOf } from './format.js';
 import { COLUMNS, FileView } from './file-view.js';
 import { driveIcon, folderIcon, galleryIcon, homeIcon, macIcon, trashIcon } from './file-icons.js';
 import { closeMenus, confirmBox, alertBox, toast } from './popup.js';
-import { typeName, kindOf, WEB_VIDEOS } from '../shared/types.js';
+import { typeName, kindOf, isMedia } from '../shared/types.js';
 import { parseQuery } from '../shared/query.js';
 import { Commands } from './commands.js';
 import { TitleBar, NavBar, StatusBar } from './chrome.js';
@@ -512,16 +512,15 @@ class App {
     if (broken) return alertBox('This link is broken', `The item that “${broken.name}” points to can’t be found.`);
     if (dirs.length === 1 && !files.length) this.go(dirs[0].path);
     else dirs.forEach((d) => this.openTab(d.path, { background: true }));
+    if (files.length && this.settings.photoViewer && files.every(isMedia)) return this.viewMedia(files);
     if (files.length > 15 && !(await confirmBox(`Open ${fmtCount(files.length, 'file')}?`, 'Opening this many files at once may take a while.', 'Open'))) return;
-    const viewable = (e) => kindOf(e) === 'image' || (kindOf(e) === 'video' && WEB_VIDEOS.has(e.ext));
-    if (files.length && this.settings.photoViewer && files.every((e) => kindOf(e) === 'image' || viewable(e)) && files.some((e) => kindOf(e) === 'image')) return this.viewPhotos(files);
     if (files.length) await this.attempt('This file couldn’t be opened', () => api.open(files.map((e) => e.path)));
   }
-  /** One picture opens with the whole folder behind it, so the arrow keys move through all of them. */
-  viewPhotos(files) {
-    const viewable = (e) => !e.broken && (kindOf(e) === 'image' || (kindOf(e) === 'video' && WEB_VIDEOS.has(e.ext)));
-    const all = files.length === 1 ? this.tab.items.filter(viewable) : files;
+  /** One picture, video or song opens with the whole folder behind it, so the arrow keys move through all of them. */
+  viewMedia(files) {
+    const all = files.length === 1 ? this.tab.items.filter(isMedia) : files;
     const list = all.some((e) => e.path === files[0].path) ? all : files;
+    this.pane.media?.el.pause();                           // not two sounds at once
     api.viewer(list.map(({ path, name, ext, mtime, size }) => ({ path, name, ext, mtime, size })), Math.max(0, list.findIndex((e) => e.path === files[0].path)));
   }
 
