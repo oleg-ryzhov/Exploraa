@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**/*.md', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:mac
+      - run: npm run package -- all
+      - name: Test the packaged app
+        run: |
+          app="$(echo "$PWD"/dist/*-darwin-arm64/*.app)"
+          EXPLORAA_APP="$app/Contents/MacOS/Exploraa" npm run test:app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Exploraa-for-Mac
+          path: dist/*.dmg
+          if-no-files-found: error

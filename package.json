@@ -1,0 +1,23 @@
+{
+  "name": "exploraa",
+  "productName": "Exploraá",
+  "version": "1.0.0",
+  "description": "A file manager for the Mac that works like Windows 11 File Explorer",
+  "private": true,
+  "type": "module",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:app": "node --test \"test/app/*.test.js\"",
+    "test:mac": "node --test \"test/mac/*.test.js\"",
+    "icons": "node scripts/icons.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@fluentui/svg-icons": "^1.1.348",
+    "electron": "^45.8.2",
+    "playwright-core": "^1.63.0"
+  }
+}
