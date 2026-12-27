@@ -43,6 +43,20 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   await go(dir);
   const media = (await x.names()).filter((n) => n !== 'letter.txt');
 
+  await t.test('photos and videos have a small picture in the folder, not a plain icon', async (s) => {
+    const all = media.filter((n) => ['picture', 'video'].includes(expected(n))), got = [];
+    for (const n of all) {
+      got.push(await app.evaluate(async ({ net, nativeImage }, url) => {
+        const res = await net.fetch(url), img = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer())), b = img.toBitmap();
+        return img.isEmpty() ? `nothing (${res.status})` : b[3] < 255 ? 'icon' : 'picture';
+      }, `exploraa://thumb${path.join(dir, n).split('/').map(encodeURIComponent).join('/')}?s=192&v=test`));
+    }
+    s.diagnostic(all.map((n, i) => `${n}: ${got[i]}`).join('\n'));
+    assert.deepEqual(got, all.map(() => 'picture'));
+    if (isMac) await until(() => page.locator('#content img.photo').count(), (n) => n >= 6, 'the small pictures');
+    await x.shot('folder');
+  });
+
   await t.test('a video opens in a new window and plays', async () => {
     const v = await open(() => item('clip.mp4').dblclick());
     await until(() => look(v), (s) => s.shows === 'video', 'the video to play');

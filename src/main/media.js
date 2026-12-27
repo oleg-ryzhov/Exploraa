@@ -48,11 +48,23 @@ async function slot(fn) {
 }
 
 async function makeThumb(file, size) {
+  const name = path.basename(file), kind = kindOf({ name });
+  let given = null;
   if (isMac) {
     try {
       const img = await nativeImage.createThumbnailFromPath(file, { width: size, height: size });
-      if (!img.isEmpty()) return img.toPNG();
+      if (!img.isEmpty()) given = img.toPNG();
+      // macOS hands out the plain icon if it has no picture of its own. Icons have
+      // see-through corners; photos and videos don't, so then we make the picture.
+      if (given && img.toBitmap()[3] > 0) return given;
     } catch { /* fall through */ }
+    // Pictures that can be see-through themselves are fine as macOS gave them.
+    const photo = kind === 'image' && extOf(name) !== 'icns' && (!WEB_IMAGES.has(extOf(name)) || /\.(jpe?g|jfif)$/i.test(name));
+    if (given && !photo && kind !== 'video') return given;
+    if (photo) {
+      const small = await toJpeg(file, size).catch(() => null);
+      if (small) return fs.readFile(small);
+    }
   }
   if (/\.(png|jpe?g)$/i.test(file)) {
     const img = nativeImage.createFromBuffer(await fs.readFile(file));
@@ -62,7 +74,7 @@ async function makeThumb(file, size) {
       return (k < 1 ? img.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'good' }) : img).toPNG();
     }
   }
-  return kindOf({ name: path.basename(file) }) === 'video' ? still(file, size) : null;
+  return (kind === 'video' && await still(file, size)) || given;
 }
 
 async function thumb(file, size, stamp) {
@@ -73,7 +85,7 @@ async function thumb(file, size, stamp) {
     if (!png) return new Response(null, { status: 404 });
     remember(key, png);
   }
-  return new Response(png, { headers: { 'content-type': 'image/png', 'cache-control': 'max-age=3600' } });
+  return new Response(png, { headers: { 'content-type': png[0] === 0xff ? 'image/jpeg' : 'image/png', 'cache-control': 'max-age=3600' } });
 }
 
 /** HEIC, TIFF and camera RAW files are converted once by macOS and cached. */
@@ -83,13 +95,13 @@ function converted(file) {
   if (!underway.has(file)) underway.set(file, toJpeg(file).finally(() => underway.delete(file)));
   return underway.get(file);
 }
-async function toJpeg(file) {
+async function toJpeg(file, max = 0) {
   const st = await fs.stat(file);
   const dir = path.join(app.getPath('temp'), 'exploraa-previews');
-  const out = path.join(dir, `${createHash('sha1').update(`${file}|${st.mtimeMs}|${st.size}`).digest('hex')}.jpg`);
+  const out = path.join(dir, `${createHash('sha1').update(`${file}|${st.mtimeMs}|${st.size}|${max}`).digest('hex')}.jpg`);
   if (!(await fs.stat(out).catch(() => null))) {
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    await run('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', file, '--out', `${out}.tmp.jpg`]);
+    await run('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', ...(max ? ['-Z', String(max)] : []), file, '--out', `${out}.tmp.jpg`]);
     await fs.rename(`${out}.tmp.jpg`, out);
   }
   return out;
