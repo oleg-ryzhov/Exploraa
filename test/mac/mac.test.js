@@ -15,9 +15,16 @@ test('macOS', { skip: !mac.isMac && 'needs macOS' }, async (t) => {
   const nfc = (list) => list.map((p) => p.normalize('NFC')).sort();
 
   await t.test('puts files on the clipboard and reads them back', async () => {
-    await mac.writeFileClipboard([file, second]);
+    const count = await mac.writeFileClipboard([file, second, dir]);
     const got = await mac.readFileClipboard();
-    assert.deepEqual(nfc(got.files ?? got), nfc([file, second]));
+    assert.deepEqual(nfc(got.files), nfc([file, second, dir]));
+    assert.equal(got.count, count);
+  });
+
+  await t.test('text on the clipboard is not taken for files', async () => {
+    execFileSync('/usr/bin/pbcopy', { input: '/etc/hosts' });
+    assert.deepEqual((await mac.readFileClipboard()).files, []);
+    await mac.writeFileClipboard([file, second]);
   });
 
   await t.test('Finder sees the copied files too', () => {

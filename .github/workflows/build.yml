@@ -24,10 +24,16 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
+        id: install
       - run: npm test
+      # The next steps run even if a test failed, so that one run shows every problem.
       - run: npm run test:mac
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: npm run package -- all
+        id: package
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - name: Test the packaged app
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
           app="$(echo "$PWD"/dist/*-darwin-arm64/*.app)"
           EXPLORAA_APP="$app/Contents/MacOS/Exploraa" npm run test:app

@@ -35,8 +35,19 @@ export const writeFileClipboard = (paths) => jxa(`
 
 /** Reads files copied in Finder or another app. */
 export const readFileClipboard = () => jxa(`
-  const list = pb.propertyListForType('NSFilenamesPboardType');
-  const files = list.isNil() ? [] : ObjC.deepUnwrap(list);
+  // One entry per file. The older list of file names can hold only the first.
+  const files = [], items = pb.pasteboardItems;
+  for (let i = 0; i < (items.isNil() ? 0 : Number(items.count)); i++) {
+    const text = items.objectAtIndex(i).stringForType('public.file-url');
+    if (text.isNil()) continue;
+    const url = $.NSURL.URLWithString(text);
+    const file = url.isNil() ? url : url.filePathURL;   // Finder may name files by number
+    if (!file.isNil()) files.push(file.path.js);
+  }
+  if (!files.length) {
+    const list = pb.propertyListForType('NSFilenamesPboardType');
+    if (!list.isNil()) files.push(...ObjC.deepUnwrap(list));
+  }
   return { count: Number(pb.changeCount), files };`, null);
 
 /** Apps that can open a file, default first. */
