@@ -70,7 +70,7 @@ The app and a `.dmg` are now in the `dist` folder. Open the `.dmg` and drag Expl
 
 ### Download a build
 
-Every change to the code is built on a Mac by GitHub. Open the latest successful run on the [Actions page](https://github.com/oleg-ryzhov/Exploraa/actions/workflows/build.yml), download **Exploraa-for-Mac** (you have to be signed in to GitHub), and use the `arm64` file for Apple silicon or the `x64` file for Intel.
+Every change to the code is built on a Mac by GitHub. Open the latest successful run on the [Actions page](https://github.com/oleg-ryzhov/Exploraa/actions/workflows/build.yml), and download **Exploraa-for-Apple-silicon** or **Exploraa-for-Intel** (you have to be signed in to GitHub). To see which one a Mac needs, open **Apple menu › About This Mac**: it says either **Chip Apple M…** or **Processor Intel**.
 
 The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. To allow it, try to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. A copy you built yourself opens normally.
 
