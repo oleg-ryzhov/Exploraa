@@ -52,6 +52,19 @@ The screenshots were taken with a development build on Linux, so names such as �
 
 Exploraá needs macOS 13 or later, on an Apple silicon or Intel Mac.
 
+### Download
+
+> The first installers are being tested on both kinds of Mac. The links below work as soon as they pass.
+
+| **Apple menu › About This Mac** says | Download |
+| --- | --- |
+| **Chip** Apple M1, M2, M3 or later | [Exploraa-Apple-silicon.dmg](https://github.com/oleg-ryzhov/Exploraa/releases/latest/download/Exploraa-Apple-silicon.dmg) |
+| **Processor** Intel | [Exploraa-Intel.dmg](https://github.com/oleg-ryzhov/Exploraa/releases/latest/download/Exploraa-Intel.dmg) |
+
+Open the `.dmg` and drag Exploraá to Applications. All versions are on the [download page](https://github.com/oleg-ryzhov/Exploraa/releases).
+
+The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. To allow it, try to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. A copy you built yourself opens normally.
+
 ### Build it yourself
 
 You need [Node.js](https://nodejs.org) 22.12 or later.
@@ -67,12 +80,6 @@ cd Exploraa && npm install && npm run package
 The first time, this also builds the converter for older video formats, which takes a few minutes. It needs Apple's command line tools (`xcode-select --install`), and [`nasm`](https://www.nasm.us) for an Intel build.
 
 The app and a `.dmg` are now in the `dist` folder. Open the `.dmg` and drag Exploraá to Applications.
-
-### Download a build
-
-Every change to the code is built on a Mac by GitHub. Open the latest successful run on the [Actions page](https://github.com/oleg-ryzhov/Exploraa/actions/workflows/build.yml), and download **Exploraa-for-Apple-silicon** or **Exploraa-for-Intel** (you have to be signed in to GitHub). To see which one a Mac needs, open **Apple menu › About This Mac**: it says either **Chip Apple M…** or **Processor Intel**.
-
-The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. To allow it, try to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. A copy you built yourself opens normally.
 
 ## Development
 
