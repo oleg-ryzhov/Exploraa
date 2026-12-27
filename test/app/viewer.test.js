@@ -41,6 +41,8 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   const count = (v) => v.locator('#count').innerText();
   const converting = () => page.evaluate(() => window.exploraa.call('converting').then((r) => r.value));
   await go(dir);
+  // Media folders open like this on a Mac. On a small screen the list has to scroll.
+  await page.evaluate(() => window.app.setView({ mode: 'l' }));
   const media = (await x.names()).filter((n) => n !== 'letter.txt');
 
   await t.test('photos and videos have a small picture in the folder, not a plain icon', async (s) => {
@@ -58,7 +60,7 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   });
 
   await t.test('a video opens in a new window and plays', async () => {
-    const v = await open(() => item('clip.mp4').dblclick());
+    const v = await open(async () => { await x.find('clip.mp4'); await item('clip.mp4').dblclick(); });
     await until(() => look(v), (s) => s.shows === 'video', 'the video to play');
     assert.equal(await page.evaluate(() => window.app.tab.loc), dir);
     await x.shot('viewer-video', v);
@@ -66,14 +68,14 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   });
 
   await t.test('a song opens in a new window and plays', async () => {
-    const v = await open(async () => { await item('song.mp3').click(); await page.keyboard.press('Enter'); });
+    const v = await open(async () => { await x.find('song.mp3'); await item('song.mp3').click(); await page.keyboard.press('Enter'); });
     await until(() => look(v), (s) => s.shows === 'sound', 'the song to play');
     await x.shot('viewer-song', v);
     await close(v);
   });
 
   await t.test('the arrow keys go through every file, both ways', async (s) => {
-    const v = await open(() => item(media[0]).dblclick()), seen = [];
+    const v = await open(async () => { await x.find(media[0]); await item(media[0]).dblclick(); }), seen = [];
     for (let i = 0; i < media.length; i++) {
       await until(() => count(v), same(`${i + 1} of ${media.length}`));
       const got = await until(() => look(v), (l) => l.shows, `${media[i]} to be shown`).catch((e) => ({ shows: e.message }));
@@ -92,7 +94,7 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   });
 
   await t.test('the arrow keys still move on after a click on the video or its controls', async () => {
-    const v = await open(() => item('clip.mp4').dblclick()), n = media.indexOf('clip.mp4') + 1;
+    const v = await open(async () => { await x.find('clip.mp4'); await item('clip.mp4').dblclick(); }), n = media.indexOf('clip.mp4') + 1;
     await until(() => look(v), (s) => s.shows === 'video');
     const box = await v.locator('#stage video').boundingBox();
     for (const [dx, dy] of [[0.5, 0.4], [0.5, 1]]) {
@@ -108,7 +110,7 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   });
 
   await t.test('converted videos can be paused and moved through, and stop when left', async () => {
-    const v = await open(() => item('windows.wmv').dblclick()), m = v.locator('#stage video');
+    const v = await open(async () => { await x.find('windows.wmv'); await item('windows.wmv').dblclick(); }), m = v.locator('#stage video');
     await until(() => look(v), (s) => s.shows === 'video');
     const length = await m.evaluate((e) => e.duration);
     assert.ok(length > 2.5 && length < 3.6, `lasts ${length}`);
@@ -120,7 +122,7 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   });
 
   await t.test('only the chosen files, if several are selected', async () => {
-    await item('clip.mp4').click(); await item('song.mp3').click({ modifiers: ['ControlOrMeta'] });
+    await x.find('clip.mp4'); await item('clip.mp4').click(); await x.find('song.mp3'); await item('song.mp3').click({ modifiers: ['ControlOrMeta'] });
     const v = await open(() => page.keyboard.press('Enter'));
     assert.match(await count(v), /of 2$/);
     await close(v);

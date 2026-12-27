@@ -71,7 +71,7 @@ test('the window', async (t) => {
   await t.test('every page, view and dialog opens', async () => {
     for (const p of ['home:', 'mac:', 'gallery:', 'trash:']) { await page.evaluate((l) => window.app.go(l), p); await until(() => page.evaluate(() => window.app.tab.loc), same(p)); }
     await go(at('Photos'));
-    for (let i = 1; i <= 8; i++) { await key(`Control+Shift+${i}`); await until(() => page.locator('.item').count()); }
+    for (let i = 1; i <= 8; i++) { await key(`Control+Shift+${i}`); await until(() => page.locator('.item').count()); await item('Photo 1.png').click(); }
     assert.equal(new Set([await mode()]).size, 1);
     await item('Photo 1.png').click();
     for (const c of ['properties', 'settings', 'shortcuts']) {

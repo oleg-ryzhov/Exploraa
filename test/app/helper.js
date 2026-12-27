@@ -53,6 +53,8 @@ export async function start(t, settings = {}) {
     selected: () => page.evaluate(() => window.app.selection().map((e) => e.name)),
     run: (command) => page.evaluate((c) => { window.app.run(c); }, command),
     key: async (k, p = page) => { await p.keyboard.press(k); },
+    /** Scrolls a file into view, as a person would, before it is clicked. */
+    find: (name) => page.evaluate((n) => window.app.view.reveal(window.app.tab.items.find((e) => e.name === n).path), name),
     item: (name) => page.locator('#content').getByText(name, { exact: true }).first(),
     drag: async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 10 }); await page.mouse.up(); },
   };
