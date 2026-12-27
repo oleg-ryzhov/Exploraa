@@ -1,0 +1,47 @@
+name: Publish
+
+# Puts the installers of a finished, successful build on the download page.
+# They are the very files that were tested, not a new build.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the Build run (the last part of its address)
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: Check the build
+        id: build
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '[.path, .conclusion, .head_branch, .event] | join(" ")' | tee build.txt
+          grep -qx '.github/workflows/build.yml success main push' build.txt
+          echo "sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .head_sha)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with: { path: page }
+      - name: Fetch the installers
+        run: |
+          gh run download "$RUN" --name Exploraa-for-Apple-silicon --dir arm64
+          gh run download "$RUN" --name Exploraa-for-Intel --dir x64
+          mkdir files
+          mv arm64/*-arm64.dmg files/Exploraa-Apple-silicon.dmg
+          mv x64/*-x64.dmg files/Exploraa-Intel.dmg
+          (cd files && sha256sum *.dmg | tee SHA256SUMS.txt)
+      - name: Publish
+        env:
+          SHA: ${{ steps.build.outputs.sha }}
+        run: |
+          version="$(gh api "repos/$GH_REPO/contents/package.json?ref=$SHA" --jq .content | base64 -d | jq -r .version)"
+          gh release create "v$version" files/* --target "$SHA" --title "Exploraá $version" --notes-file page/.github/release-notes.md
