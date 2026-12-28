@@ -27,13 +27,12 @@ export class FileView {
   constructor(app) {
     this.app = app;
     this.nodes = new Map();
-    this.shut = new Set();          // collapsed groups
     this.columnsEl = h('div', { class: 'columns' });
     this.canvas = h('div', { class: 'canvas' });
     this.emptyEl = h('div', { class: 'empty' });
     this.el = h('div', { class: 'files', tabindex: '0', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Files' }, this.columnsEl, this.canvas, this.emptyEl);
     this.el.addEventListener('scroll', () => { this.tab.scroll = [this.el.scrollLeft, this.el.scrollTop]; this.paint(); });
-    new ResizeObserver(() => { if (this.tab && this.el.clientWidth && this.el.clientWidth !== this.width) { this.layout(); this.paint(); } else if (this.tab) this.paint(); }).observe(this.el);
+    new ResizeObserver(() => { if (this.tab && this.el.clientWidth && (this.el.clientWidth !== this.width || this.el.clientHeight !== this.height)) { this.layout(); this.paint(); } else if (this.tab) this.paint(); }).observe(this.el);
     this.pointer();
     this.dropping();
     this.measureFolders = debounce(() => this.app.measureVisible([...this.nodes.keys()]), 250);
@@ -52,6 +51,7 @@ export class FileView {
   clearNodes() { for (const n of this.nodes.values()) n.remove(); this.nodes.clear(); }
 
   get mode() { return this.tab.view.mode; }
+  get shut() { return this.tab.shut; }          // folded groups
   get columns() { return this.app.columnsFor(this.tab); }
 
   /* ----- geometry ----- */
@@ -59,7 +59,7 @@ export class FileView {
   layout() {
     const { mode } = this;
     const s = this.app.settings;
-    this.width = this.el.clientWidth;
+    this.width = this.el.clientWidth; this.height = this.el.clientHeight;
     let [cw, ch, pic] = CELL[mode];
     if (mode === 'details' && s.compact) ch = 24;
     if ((mode === 's' || mode === 'list') && !s.compact) ch = 28;
@@ -319,22 +319,24 @@ export class FileView {
     const cur = this.index.get(this.tab.focus);
     let i = cur ?? -1;
     const page = Math.max(1, Math.floor((this.vertical ? this.el.clientWidth / this.w : (this.el.clientHeight - this.headHeight) / this.h)) - 1);
+    const folded = (j) => (this.vertical ? this.x : this.y)[j] < -1e5;
+    const near = (from, dir) => { let j = from; while (j >= 0 && j < n && folded(j)) j += dir; return j >= 0 && j < n ? j : Math.max(0, i); };      // past folded groups
     const lineStep = (dir) => {      // to the nearest item on the next line, whatever the grouping
       const [main, cross] = this.vertical ? [this.x, this.y] : [this.y, this.x];
       let j = i;
-      while (j >= 0 && j < n && (main[j] === main[i] || main[j] < -1e5)) j += dir;
+      while (j >= 0 && j < n && (main[j] === main[i] || folded(j))) j += dir;
       if (j < 0 || j >= n) return i;
       let best = j;
       for (const line = main[j]; j >= 0 && j < n && main[j] === line; j += dir) if (Math.abs(cross[j] - cross[i]) < Math.abs(cross[best] - cross[i])) best = j;
       return best;
     };
-    if (cur === undefined && !['End', 'Home'].includes(key)) i = 0;
+    if (cur === undefined && !['End', 'Home'].includes(key)) i = near(0, 1);
     else {
       const alongKeys = this.vertical ? { ArrowUp: -1, ArrowDown: 1 } : { ArrowLeft: -1, ArrowRight: 1 };
       const lineKeys = this.vertical ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
-      if (key === 'Home') i = 0;
-      else if (key === 'End') i = n - 1;
-      else if (key in alongKeys) { if (this.per === 1 && !this.vertical) return true; i = clamp(i + alongKeys[key], 0, n - 1); } else if (key in lineKeys) i = lineStep(lineKeys[key]);
+      if (key === 'Home') i = near(0, 1);
+      else if (key === 'End') i = near(n - 1, -1);
+      else if (key in alongKeys) { if (this.per === 1 && !this.vertical) return true; i = near(i + alongKeys[key], alongKeys[key]); } else if (key in lineKeys) i = lineStep(lineKeys[key]);
       else if (key === 'PageDown' || key === 'PageUp') for (let k = 0; k < page; k++) i = lineStep(key === 'PageDown' ? 1 : -1);
       else return false;
     }
@@ -395,13 +397,14 @@ export class FileView {
       if (extend || !was) this.pick(p, { toggle, extend });
       if (!node.draggable) this.marquee(e, toggle || extend);
       const up = (ev) => {
-        removeEventListener('mouseup', up);
         if (ev.button !== 0 || this.dragged) return;
         if (was && !extend) this.pick(p, { toggle });
         if (app.settings.singleClick && !toggle && !extend && itemAt(ev) === this.nodes.get(p)) app.openEntries([node.entry]);
       };
       this.dragged = false;
-      addEventListener('mouseup', up);
+      // Replaces the last one: macOS keeps the mouse-up of a drag to itself, so it may still be waiting.
+      removeEventListener('mouseup', this.up); this.up = up;
+      addEventListener('mouseup', up, { once: true });
     });
     el.addEventListener('dblclick', (e) => {
       const node = itemAt(e);
@@ -425,8 +428,8 @@ export class FileView {
       e.preventDefault();
       this.zoom = (this.zoom || 0) + e.deltaY;
       if (Math.abs(this.zoom) < 40) return;
-      const order = ['details', 'list', 's', 'm', 'l', 'xl'];
-      const i = Math.max(0, order.indexOf(this.mode));
+      const order = ['content', 'tiles', 'details', 'list', 's', 'm', 'l', 'xl'];
+      const i = order.indexOf(this.mode);
       const next = order[clamp(i + (this.zoom < 0 ? 1 : -1), 0, order.length - 1)];
       this.zoom = 0;
       if (next !== this.mode) app.setView({ mode: next });

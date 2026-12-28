@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const EVENTS = new Set(['changed', 'job', 'question', 'task', 'history', 'settings', 'clipboard', 'window-state', 'command', 'focus']);
+const EVENTS = new Set(['changed', 'job', 'question', 'task', 'history', 'settings', 'clipboard', 'window-state', 'command', 'focus', 'pause', 'locate']);
 
 contextBridge.exposeInMainWorld('exploraa', {
   call: (method, ...args) => ipcRenderer.invoke('call', method, args),

@@ -20,10 +20,15 @@ export class Trash {
     }
     return this.records;
   }
-  async save() {
-    this.records = this.records.slice(-5000);
-    await fs.mkdir(path.dirname(this.indexFile), { recursive: true });
-    await fs.writeFile(this.indexFile, JSON.stringify(this.records));
+  /** One write at a time, and through a second file, so a crash can't damage the list. */
+  save() {
+    this.saving = (this.saving || Promise.resolve()).then(async () => {
+      this.records = (await this.load()).slice(-5000);
+      await fs.mkdir(path.dirname(this.indexFile), { recursive: true });
+      await fs.writeFile(`${this.indexFile}.tmp`, JSON.stringify(this.records));
+      await fs.rename(`${this.indexFile}.tmp`, this.indexFile);
+    }).catch((e) => console.error('Could not save the Trash list:', e.message));
+    return this.saving;
   }
 
   /** Finds a freshly trashed item by its inode, because the system may rename it. */
@@ -39,7 +44,8 @@ export class Trash {
     } catch { return null; }  // no Full Disk Access
   }
 
-  async put(p) {
+  /** `save: false` is for many files in a row: call save() once at the end. */
+  async put(p, { save = true } = {}) {
     await this.load();
     const before = await fs.lstat(p);
     await this.trashItem(p);
@@ -48,7 +54,7 @@ export class Trash {
       this.records = this.records.filter((r) => r.trashed !== record.trashed);
       this.records.push(record);
     }
-    await this.save();
+    if (save) await this.save();
     return record;
   }
 

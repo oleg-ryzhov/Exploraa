@@ -40,6 +40,8 @@ export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export const fileURL = (host, p, query = '') => `exploraa://${host}${p.split('/').map(encodeURIComponent).join('/')}${query}`;
 export const dirname = (p) => (p.lastIndexOf('/') > 0 ? p.slice(0, p.lastIndexOf('/')) : '/');
 export const basename = (p) => p.slice(p.lastIndexOf('/') + 1) || p;
+/** The key of a letter by its place on the keyboard when the layout isn't Latin, so Ctrl+C works with Cyrillic or Greek too. */
+export const keyOf = (e) => (/^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key);
 export const isPath = (loc) => loc.startsWith('/');
 
 /** Lets a divider be dragged. `apply` gets the distance moved; double-click resets. */

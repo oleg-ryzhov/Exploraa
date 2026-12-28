@@ -47,11 +47,23 @@ function secure(win) {
 /** Where a window was last time, unless that screen is gone. */
 const onScreen = (b) => (b && screen.getAllDisplays().some(({ workArea: a }) => b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 80) ? { ...b } : null);
 
-function createWindow({ paths, bounds } = {}) {
+/** A little lower and to the right of another window, starting again at the edge when the screen is full. */
+function beside(other, size) {
+  if (!other || other.isDestroyed()) return size;
+  const [x, y] = other.getPosition(), { width, height } = size, { workArea: a } = screen.getDisplayMatching(other.getBounds());
+  return { width, height, x: x + 28 + width <= a.x + a.width ? x + 28 : a.x, y: y + 28 + height <= a.y + a.height ? y + 28 : a.y };
+}
+
+/** Tells a window's page when it fills the screen or stops doing so. */
+function tellState(win) {
+  const state = () => !win.isDestroyed() && win.webContents.send('window-state', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
+  for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'resized']) win.on(ev, state);
+}
+
+function createWindow({ paths, select } = {}) {
   const macButtons = settings.data.windowButtons === 'mac';
   const previous = [...explorers].at(-1);
-  const size = bounds || onScreen(settings.data.window) || { width: 1180, height: 740 };
-  if (previous && !previous.isDestroyed()) { const [x, y] = previous.getPosition(); size.x = x + 28; size.y = y + 28; }
+  const size = beside(previous, onScreen(settings.data.window) || { width: 1180, height: 740 });
   const win = new BrowserWindow({
     ...size, minWidth: 560, minHeight: 360, show: false, title: 'Exploraá',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#202020' : '#f3f3f3',
@@ -61,12 +73,11 @@ function createWindow({ paths, bounds } = {}) {
   if (mac.isMac) win.setWindowButtonVisibility(macButtons);
   secure(win);
   explorers.add(win);
-  win.openPaths = paths || null;
+  win.openPaths = paths || null; win.openSelect = select || null;
   win.isFirst = explorers.size === 1;
   win.once('ready-to-show', () => win.show());
   win.on('focus', () => { explorers.delete(win); explorers.add(win); win.webContents.send('focus'); });
-  const state = () => !win.isDestroyed() && win.webContents.send('window-state', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
-  for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'resized']) win.on(ev, state);
+  tellState(win);
   win.on('close', () => { if (!win.isMaximized() && !win.isFullScreen()) settings.set({ window: win.getBounds() }); });
   const id = win.webContents.id;
   win.on('closed', () => {
@@ -79,13 +90,16 @@ function createWindow({ paths, bounds } = {}) {
 
 const viewerData = new Map();
 function openViewer(files, index) {
+  const others = BrowserWindow.getAllWindows().filter((w) => viewerData.has(w.webContents.id));
+  for (const w of others) w.webContents.send('pause');          // not two sounds at once
   const win = new BrowserWindow({
-    ...(onScreen(settings.data.viewerWindow) || { width: 1080, height: 760 }), minWidth: 420, minHeight: 320, show: false, backgroundColor: '#1c1c1c', title: 'Exploraá',
+    ...beside(others.at(-1), onScreen(settings.data.viewerWindow) || { width: 1080, height: 760 }), minWidth: 420, minHeight: 320, show: false, backgroundColor: '#1c1c1c', title: 'Exploraá',
     ...(mac.isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 13 } } : { frame: false }),
     webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, spellcheck: false },
   });
   if (mac.isMac) win.setWindowButtonVisibility(settings.data.windowButtons === 'mac');
   secure(win);
+  tellState(win);
   viewerData.set(win.webContents.id, { files, index });
   const id = win.webContents.id;
   win.once('ready-to-show', () => win.show());
@@ -193,8 +207,9 @@ async function trashAll(paths) {
   const records = [], failed = [];
   for (const p of paths) {
     if (!(await lstatOrNull(p))) continue;
-    try { records.push(await trash.put(p)); } catch (e) { failed.push({ path: p, message: explain(e) }); }
+    try { records.push(await trash.put(p, { save: false })); } catch (e) { failed.push({ path: p, message: explain(e) }); }
   }
+  await trash.save();
   return { records, failed };
 }
 
@@ -262,7 +277,7 @@ const api = {
     if (!settings.data.galleryFolders) settings.set({ galleryFolders: [folders.pictures].filter(Boolean) });
     return {
       settings: settings.data, folders, isMac: mac.isMac, version: app.getVersion(), history: history.state(),
-      paths: win.openPaths, restore: win.isFirst && !win.openPaths, clip: { mode: clip.mode, files: clip.files },
+      paths: win.openPaths, select: win.openSelect, restore: win.isFirst && !win.openPaths, clip: { mode: clip.mode, files: clip.files },
     };
   },
   setSettings: (_wc, patch) => {
@@ -416,12 +431,19 @@ const api = {
   converting: () => converting(),
   viewerData: (wc) => ({ ...viewerData.get(wc.id), isMac: mac.isMac, macButtons: settings.data.windowButtons === 'mac' }),
   newWindow: (_wc, paths) => { createWindow({ paths }); },
+  /** Shows a file in the file window used last, or in a new one. */
+  locate: (_wc, p) => {
+    const win = [...explorers].at(-1);
+    if (!win || win.isDestroyed()) { createWindow({ paths: [path.dirname(p)], select: [p] }); return; }
+    if (win.isMinimized()) win.restore();
+    win.webContents.send('locate', p); win.focus();
+  },
   window: (wc, action) => {
     const w = BrowserWindow.fromWebContents(wc);
     ({
       minimize: () => w.minimize(), close: () => w.close(),
       maximize: () => (w.isFullScreen() ? w.setFullScreen(false) : w.isMaximized() ? w.unmaximize() : w.maximize()),
-      fullscreen: () => w.setFullScreen(!w.isFullScreen()),
+      fullscreen: () => w.setFullScreen(!w.isFullScreen()), fill: () => w.setFullScreen(true), unfill: () => w.setFullScreen(false),
     })[action]?.();
   },
 };

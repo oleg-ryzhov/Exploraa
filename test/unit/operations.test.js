@@ -179,3 +179,16 @@ test('trash finds items the system renamed', { skip: process.platform === 'darwi
   const { entries } = await trash.list();
   assert.deepEqual(entries.map((e) => [e.name, e.origin]).sort(), [['f 2.txt', s.p('home/f.txt')], ['f.txt', null]]);
 });
+
+test('the Trash list survives many files at once and a damaged file', { skip: process.platform === 'darwin' }, async (t) => {
+  const s = await sandbox(t, {}), dir = s.p(), bin = path.join(dir, 'share/Trash/files'), indexFile = path.join(dir, 'trash.json'), before = process.env.XDG_DATA_HOME;
+  process.env.XDG_DATA_HOME = path.join(dir, 'share'); t.after(() => { if (before === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = before; });
+  await fs.mkdir(bin, { recursive: true });
+  const make = () => new Trash({ trashItem: (p) => fs.rename(p, path.join(bin, path.basename(p))), indexFile });
+  const trash = make();
+  for (const n of ['a', 'b', 'c']) { await fs.writeFile(path.join(dir, n), n); await trash.put(path.join(dir, n), { save: n !== 'c' }); }
+  await Promise.all([trash.save(), trash.save()]);
+  assert.equal((await make().recordFor(path.join(bin, 'c'))).original, path.join(dir, 'c'));
+  await fs.writeFile(indexFile, '{ half');
+  assert.deepEqual(await make().load(), []);
+});

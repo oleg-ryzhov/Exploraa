@@ -48,8 +48,12 @@ export function accept(e, kind, dir, app) {
 
 export function drop(e, dir, app, background) {
   e.stopPropagation();
-  const kind = effect(e, dir, background);
   const outside = [...e.dataTransfer.files].map((f) => window.exploraa.pathOf(f)).filter(Boolean);
+  // macOS doesn't tell when a drag of ours ended elsewhere, so these may be other files from another app.
+  // Accents may come back written differently (é as one character or two), so compare them in one form.
+  const ours = new Set(current.map((p) => p.normalize()));
+  if (outside.length && !outside.every((p) => ours.has(p.normalize()))) current = [];
+  const kind = effect(e, dir, background);
   const paths = current.length ? current : outside;
   finish();
   if (kind && paths.length) app.transfer(kind, paths, dir);

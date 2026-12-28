@@ -70,6 +70,26 @@ test('working with files', async (t) => {
     await until(() => fs.readdirSync(at('Docs')).some((n) => /^Deep.+[^p]$/.test(n) && fs.existsSync(at('Docs', n, 'needle in here.txt')) || fs.existsSync(at('Docs', n, 'Deep', 'needle in here.txt'))));
   });
 
+  await t.test('files dropped from another app are copied, its own are moved', async () => {
+    const cdp = await page.context().newCDPSession(page), name = 'Caf\u00e9.txt';
+    for (const d of ['Drop', 'From']) fs.mkdirSync(at(d));
+    for (const n of ['other.txt', name]) fs.writeFileSync(at('From', n), n);
+    await go(at('Drop'));
+    // On a Mac the end of the first drag is never told, so its file is still on record when the next one comes.
+    const dragged = (p) => page.evaluate(async (file) => (await import('exploraa://app/renderer/dnd.js')).begin({ dataTransfer: { setData() {}, setDragImage() {} } }, [file], false), p);
+    const drop = async (file) => {
+      const b = await page.locator('#content').boundingBox(), data = { items: [], files: [file], dragOperationsMask: 1 };
+      for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: b.x + 200, y: b.y + b.height - 30, data });
+    };
+    await dragged(at('From', name)); await drop(at('From/other.txt'));
+    await until(() => fs.existsSync(at('Drop/other.txt')));
+    assert.ok(fs.existsSync(at('From/other.txt'))); assert.ok(!fs.existsSync(at('Drop', name)));
+    await until(names, same(['other.txt']));
+    await dragged(at('From', name)); await drop(at('From', name));
+    await until(() => fs.existsSync(at('Drop', name)) && !fs.existsSync(at('From', name)), Boolean, 'the file to move');
+    await go(at('Docs'));
+  });
+
   await t.test('sees changes made by other apps', async () => {
     fs.writeFileSync(at('Docs/outside.txt'), '');
     await until(names, (n) => n.includes('outside.txt'));

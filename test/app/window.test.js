@@ -53,6 +53,75 @@ test('the window', async (t) => {
     await key('Control+l'); await page.keyboard.type(at('Photos')); await key('Enter'); await until(loc, same(at('Photos')));
   });
 
+  await t.test('jumps several steps back without losing the way forward', async () => {
+    const trail = () => page.evaluate(() => [window.app.tab.back, window.app.tab.forward].map((l) => l.map((s) => s.loc)));
+    await page.evaluate(() => { window.app.tab.back = []; window.app.tab.forward = []; });
+    await go(at('Docs')); await go(at('Docs/Deep')); await go(at('Pictures'));
+    await page.locator('#navbar .tool').first().click({ button: 'right' });
+    await page.locator('.menu-item').nth(2).click();
+    await until(() => page.evaluate(() => window.app.tab.loc), same(at('Photos')));
+    assert.deepEqual(await trail(), [[], [at('Pictures'), at('Docs/Deep'), at('Docs')]]);
+  });
+
+  await t.test('opens several folders in the order you see them', async () => {
+    await page.evaluate((h) => window.app.go(h), at());
+    await until(names, (n) => n.length >= 3);
+    await key('Control+a'); await key('Enter');
+    const locs = () => page.evaluate(() => window.app.tabs.map((t) => t.loc));
+    await until(locs, (l) => l.length === 4);
+    assert.deepEqual((await locs()).slice(1), (await names()).map((n) => at(n)));
+    await page.evaluate(() => { for (const t of window.app.tabs.slice(1)) window.app.closeTab(t); });
+  });
+
+  await t.test('Ctrl and the wheel go one view at a time', async () => {
+    await go(at('Photos')); await page.evaluate(() => window.app.setView({ mode: 'details' }));
+    const b = await page.locator('#content').boundingBox(), seen = [];
+    await page.mouse.move(b.x + 60, b.y + 200); await page.keyboard.down('Control');
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -120); await new Promise((r) => setTimeout(r, 250)); seen.push(await mode()); }
+    await page.keyboard.up('Control');
+    assert.deepEqual(seen, ['list', 's', 'm', 'l']);
+  });
+
+  await t.test('the list view follows the height of the window', async () => {
+    await page.evaluate(() => window.app.setView({ mode: 'list' }));
+    const size = (h) => app.evaluate(({ BrowserWindow }, n) => { const w = BrowserWindow.getAllWindows()[0]; w.setContentSize(w.getContentSize()[0], n); }, h);
+    const columns = () => page.evaluate(() => new Set([...document.querySelectorAll('.item')].map((e) => e.getBoundingClientRect().left)).size);
+    await size(600); await until(columns, same(1));
+    await size(380); await until(columns, (n) => n > 1, 'more columns');
+    await size(600); await until(columns, same(1), 'one column again');
+    await page.evaluate(() => window.app.setView({ mode: 'l' }));
+  });
+
+  await t.test('a folded group stays folded only in its own folder', async () => {
+    await page.evaluate(() => window.app.setView({ group: 'type' }));
+    await page.locator('.group').first().click(); await until(() => page.locator('.item').count(), same(0));
+    await go(at('Docs')); await page.evaluate(() => { window.app.setView({ group: 'mtime' }); });
+    await page.locator('.group').first().click();
+    await go(at('Docs/Deep')); await page.evaluate(() => { window.app.setView({ group: 'mtime' }); });
+    await until(() => page.locator('.item').count(), same(1));
+    await go(at('Photos')); await page.evaluate(() => window.app.setView({ group: 'none' }));
+  });
+
+  await t.test('keyboard shortcuts work with a Russian keyboard', async () => {
+    await go(at('Photos')); await item('Photo 4.png').click();
+    const press = (sel, key2, code) => page.evaluate(([s, k, c]) => { const el = s ? document.querySelector(s) : document.activeElement; return !el.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: c, ctrlKey: true, bubbles: true, cancelable: true })); }, [sel, key2, code]);
+    assert.equal(await press('.files', 'с', 'KeyC'), true);
+    await until(() => page.evaluate(() => [window.app.clip.mode, window.app.clip.set.size]), same(['copy', 1]));
+    const opened = app.waitForEvent('window'); await item('Photo 5.png').dblclick(); const v = await opened;
+    await v.locator('#count').waitFor(); await until(() => v.locator('#stage > img').count());
+    await v.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: 'с', code: 'KeyC', ctrlKey: true, bubbles: true, cancelable: true })));
+    await until(() => page.evaluate(() => [...window.app.clip.set][0]), same(at('Photos/Photo 5.png')));
+    await v.keyboard.press('Escape').catch(() => {}); await until(() => v.isClosed());
+  });
+
+  await t.test('a click after a drag to another app selects what was clicked', async () => {
+    await item('Photo 1.png').click();
+    // macOS keeps the end of such a drag to itself: the page sees the button go down and never up.
+    await page.locator('.item.sel').dispatchEvent('mousedown', { button: 0 });
+    await item('Photo 6.png').click();
+    assert.deepEqual(await selected(), ['Photo 6.png']);
+  });
+
   await t.test('opens, closes and reopens tabs', async () => {
     const tabs = () => page.evaluate(() => window.app.tabs.length);
     await key('Control+t'); await until(tabs, same(2));
@@ -87,4 +156,15 @@ test('the window', async (t) => {
 test('tabs come back after a restart', async (t) => {
   const { page } = await start(t, { restoreTabs: true, session: [{ loc: 'mac:', active: true }, { loc: 'home:' }] });
   assert.equal(await page.evaluate(() => window.app.tabs.length), 2);
+});
+
+test('a viewer can show a file’s folder after the file window is closed', async (t) => {
+  const { app, page, go, at, item } = await start(t);
+  await go(at('Photos'));
+  const opened = app.waitForEvent('window'); await item('Photo 3.png').dblclick();
+  const v = await opened; await v.locator('#count').waitFor();
+  await page.close();
+  const again = app.waitForEvent('window'); await v.getByRole('button', { name: 'Open file location' }).click();
+  const w = await again;
+  await until(() => w.evaluate(() => window.app?.selection?.().map((e) => e.path)).catch(() => null), same([at('Photos/Photo 3.png')]));
 });

@@ -39,6 +39,7 @@ test('the viewer', { timeout: 240000 }, async (t) => {
   const open = async (act) => { const w = app.waitForEvent('window'); await act(); const v = await w; await v.locator('#count').waitFor(); return v; };
   const close = async (v) => { await v.keyboard.press('Escape').catch(() => {}); await until(() => v.isClosed()); };
   const count = (v) => v.locator('#count').innerText();
+  const full = async (v) => [await (await app.browserWindow(v)).evaluate((b) => b.isFullScreen()), await v.evaluate(() => document.documentElement.classList.contains('fullscreen'))];
   const converting = () => page.evaluate(() => window.exploraa.call('converting').then((r) => r.value));
   await go(dir);
   // Media folders open like this on a Mac. On a small screen the list has to scroll.
@@ -125,6 +126,80 @@ test('the viewer', { timeout: 240000 }, async (t) => {
     await x.find('clip.mp4'); await item('clip.mp4').click(); await x.find('song.mp3'); await item('song.mp3').click({ modifiers: ['ControlOrMeta'] });
     const v = await open(() => page.keyboard.press('Enter'));
     assert.match(await count(v), /of 2$/);
+    await close(v);
+  });
+
+  await t.test('Escape leaves full screen first, then closes', async () => {
+    const v = await open(async () => { await x.find('clip.mp4'); await item('clip.mp4').dblclick(); });
+    await until(() => look(v), (s) => s.shows === 'video');
+    await v.keyboard.press('F11'); await until(() => full(v), same([true, true]), 'full screen');
+    await until(() => v.evaluate(() => [document.querySelector('#stage video').offsetHeight, innerHeight]), ([a, b]) => a === b, 'the video to fill the screen');
+    await v.keyboard.press('ArrowRight'); await v.keyboard.press('ArrowLeft'); assert.deepEqual(await full(v), [true, true]);
+    await v.keyboard.press('Escape'); await until(() => full(v), same([false, false]), 'the window to come back');
+    assert.ok(!v.isClosed());
+    // A double-click on the picture of a video does the same.
+    const b = await v.locator('#stage video').boundingBox();
+    await v.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 3); await until(() => full(v), same([true, true]), 'full screen after a double-click');
+    await v.keyboard.press('Escape'); await until(() => full(v), same([false, false]));
+    await close(v);
+  });
+
+  await t.test('a slide show goes past a file it cannot show, and ends in a normal window', async () => {
+    const v = await open(async () => { await x.find('broken.mp4'); await item('broken.mp4').dblclick(); }), n = media.indexOf('broken.mp4') + 1;
+    await until(() => look(v), (s) => s.shows === 'problem');
+    await v.keyboard.press('F5'); await until(() => full(v), same([true, true]), 'full screen');
+    await until(() => count(v), (c) => c !== `${n} of ${media.length}`, 'the next file');
+    await v.keyboard.press('Escape'); await until(() => full(v), same([false, false]), 'the window to come back');
+    assert.ok(!v.isClosed());
+    await close(v);
+  });
+
+  await t.test('the volume stays the same from file to file', async () => {
+    const v = await open(async () => { await x.find('clip.mp4'); await item('clip.mp4').dblclick(); }), n = media.indexOf('clip.mp4') + 1;
+    const sound = () => v.evaluate(() => { const m = document.querySelector('#stage video, #stage audio'); return m && [m.volume, m.muted]; });
+    await until(() => look(v), (s) => s.shows === 'video');
+    await v.locator('#stage video').evaluate((m) => { m.volume = 0.3; m.muted = true; });
+    await until(sound, same([0.3, true]));
+    await v.keyboard.press('ArrowRight'); await until(() => count(v), same(`${n + 1} of ${media.length}`));
+    await v.keyboard.press('ArrowLeft'); await until(() => count(v), same(`${n} of ${media.length}`));
+    await until(sound, same([0.3, true]), 'the same volume');
+    await close(v);
+    // A new viewer keeps the volume, but is never silent by surprise.
+    const w = await open(() => page.keyboard.press('Enter'));
+    await until(() => w.evaluate(() => { const m = document.querySelector('#stage video, #stage audio'); return m && [m.volume, m.muted]; }), same([0.3, false]));
+    await w.locator('#stage video').evaluate((m) => { m.volume = 1; });
+    await close(w);
+  });
+
+  await t.test('a second viewer stands next to the first, which stops playing', async () => {
+    const v = await open(async () => { await x.find('clip.mp4'); await item('clip.mp4').dblclick(); });
+    await until(() => look(v), (s) => s.shows === 'video');
+    await v.locator('#stage video').evaluate((m) => { m.loop = true; });
+    const w = await open(async () => { await x.find('song.mp3'); await item('song.mp3').dblclick(); });
+    await until(() => v.locator('#stage video').evaluate((m) => m.paused), Boolean, 'the first one to pause');
+    const place = async (p) => (await app.browserWindow(p)).evaluate((b) => b.getPosition().join());
+    // On a screen no bigger than the viewer there is no room for a second place.
+    const room = await (await app.browserWindow(w)).evaluate((b) => b.getBounds()), area = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea);
+    if (room.width + 28 <= area.width || room.height + 28 <= area.height) assert.notEqual(await place(v), await place(w));
+    await close(w); await close(v);
+  });
+
+  await t.test('shows where a file is', async () => {
+    const v = await open(async () => { await x.find('song.mp3'); await item('song.mp3').dblclick(); });
+    await x.go(x.at('Docs'));
+    await v.getByRole('button', { name: 'Open file location' }).click();
+    await until(() => page.evaluate(() => [window.app.tab.loc, ...window.app.selection().map((e) => e.name)]), same([dir, 'song.mp3']));
+    await close(v);
+  });
+
+  await t.test('a deleted file comes back with Ctrl+Z', async () => {
+    const v = await open(async () => { await x.find('e middle.png'); await item('e middle.png').dblclick(); }), n = media.indexOf('e middle.png') + 1;
+    await until(() => look(v), (s) => s.shows === 'picture');
+    await v.keyboard.press('Delete'); await until(() => fs.existsSync(path.join(dir, 'e middle.png')), same(false));
+    await until(() => v.evaluate(() => document.title), (s) => s !== 'e middle.png');
+    await v.keyboard.press('Control+z'); await until(() => fs.existsSync(path.join(dir, 'e middle.png')));
+    await until(() => v.evaluate(() => document.title), same('e middle.png'));
+    await until(() => count(v), same(`${n} of ${media.length}`));
     await close(v);
   });
 

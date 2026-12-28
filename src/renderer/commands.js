@@ -2,7 +2,7 @@
 import { api, basename, dirname, h, icon, isPath } from './dom.js';
 import { buttons, closeMenus, menuOpen, modal, showMenu, toast } from './popup.js';
 import { COLUMNS, MODES } from './file-view.js';
-import { kindOf } from '../shared/types.js';
+import { isMedia, kindOf } from '../shared/types.js';
 import { typing } from './keys.js';
 import { properties, settingsDialog, shortcutsDialog } from './dialogs.js';
 
@@ -148,7 +148,7 @@ export class Commands {
       one?.isDir && app.clip.set.size && this.item('Paste into folder', 'pasteInto', { icon: 'clipboard_paste' }),
       dirs && this.item('Open in new tab', 'openTab', { icon: 'tab_add', key: 'Ctrl+Enter' }), dirs && this.item('Open in new window', 'openWindow', { icon: 'window_new' }),
       one && !one.isDir && app.isMac && { label: 'Open with', icon: 'apps', sub: this.openWithMenu(one) },
-      one && !one.isDir && kindOf(one) === 'image' && this.item('Open in default app', 'openDefault', { icon: 'image' }),
+      one && isMedia(one) && app.settings.photoViewer && this.item('Open in default app', 'openDefault', { icon: 'apps' }),
       elsewhere && one && this.item('Open file location', 'location', { icon: 'folder_open' }), '-',
       dirs && { label: paths.every((p) => pinned.includes(p)) ? 'Unpin from sidebar' : 'Pin to sidebar', icon: paths.every((p) => pinned.includes(p)) ? 'pin_off' : 'pin', run: () => app.togglePin(paths) },
       one?.pkg && this.item('Show package contents', 'package', { icon: 'folder_open' }),
@@ -214,7 +214,7 @@ export class Commands {
       view: () => { if (!app.page) app.setView({ mode: arg }); }, viewEverywhere: () => this.viewEverywhere(),
       previewPane: () => pane('preview'), detailsPane: () => pane('details'), toggleHidden: () => app.set({ showHidden: !app.settings.showHidden }),
       newFolder: () => app.create('New folder', true), newText: () => app.create('New Text Document.txt', false), newMarkdown: () => app.create('New Document.md', false), newFile: () => app.create('New File', false),
-      open: () => app.openEntries(sel), openTab: () => dirs.forEach((d) => app.openTab(d.path, { background: dirs.length > 1 })), openWindow: () => dirs.forEach((d) => api.newWindow([d.path])),
+      open: () => app.openEntries(sel), openTab: () => (dirs.length === 1 ? app.openTab(dirs[0].path) : app.openTabs(dirs.map((d) => d.path))), openWindow: () => dirs.forEach((d) => api.newWindow([d.path])),
       openDefault: () => app.attempt('This file couldn’t be opened', () => api.open(paths)), package: () => app.go(paths[0]),
       location: () => app.go(dirname(paths[0]), { select: [paths[0]] }), rename: () => app.rename(),
       cut: () => put('cut'), copy: () => put('copy'), paste: () => app.paste(), pasteInto: () => app.paste(paths[0]),

@@ -1,5 +1,5 @@
 // The viewer for pictures, videos and music. Opening one file brings the whole folder along.
-import { api, clamp, fileURL, h, icon } from './dom.js';
+import { api, clamp, fileURL, h, icon, keyOf } from './dom.js';
 import { typeIcon } from './file-icons.js';
 import { player } from './player.js';
 import { WEB_IMAGES, kindOf } from '../shared/types.js';
@@ -9,7 +9,8 @@ const stage = $('stage'), strip = $('strip'), root = document.documentElement;
 const data = await api.viewerData();
 const { files } = data;
 let at = clamp(data.index || 0, 0, files.length - 1), pic = null;
-let zoom = 1, x = 0, y = 0, turn = 0, fitted = true, playing = null, showStrip = true, media = null;
+let zoom = 1, x = 0, y = 0, turn = 0, fitted = true, playing = false, showStrip = true, media = null, full = false;
+const removed = [];        // what was deleted here, in case it comes back
 
 root.classList.toggle('mac-buttons', data.isMac && data.macButtons);
 const isPicture = (f) => kindOf(f) === 'image';
@@ -23,11 +24,12 @@ const level = h('button', { id: 'level', title: 'Fit or actual size (Z)', onclic
 const tools = {
   out: button('zoom_out', 'Zoom out', '-', () => zoomBy(1 / 1.25)), in: button('zoom_in', 'Zoom in', '+', () => zoomBy(1.25)),
   left: button('arrow_rotate_counterclockwise', 'Rotate left', 'Shift+R', () => rotate(-90)), right: button('arrow_rotate_clockwise', 'Rotate right', 'R', () => rotate(90)),
-  strip: button('filmstrip', 'Filmstrip', 'T', () => { showStrip = !showStrip; drawStrip(); requestAnimationFrame(layout); }), show: button('slide_play', 'Slideshow', 'F5', () => slideshow(!playing)),
-  where: button('folder_open', 'Open file location', '', () => api.newWindow([files[at].path])), remove: button('delete', 'Delete', 'Delete', () => trash()),
+  strip: button('filmstrip', 'Filmstrip', 'T', () => { showStrip = !showStrip; drawStrip(); requestAnimationFrame(layout); }), show: button('slide_play', 'Slide show', 'F5', () => slideshow(!playing)),
+  where: button('folder_open', 'Open file location', '', () => api.locate(files[at].path)), remove: button('delete', 'Delete', 'Delete', () => trash()),
 };
-$('tools').append(tools.out, level, tools.in, tools.left, tools.right, tools.show, tools.strip, tools.where, tools.remove, button('full_screen_maximize', 'Full screen', 'F11', () => api.window('fullscreen')));
-$('winbtns').append(...[['minimize', 'subtract', 'Minimize'], ['maximize', 'maximize', 'Maximize'], ['close', 'dismiss', 'Close']].map(([a, i, l]) => h('button', { 'aria-label': l, title: l, tabindex: '-1', onclick: () => api.window(a) }, icon(i, 16))));
+$('tools').append(tools.out, level, tools.in, tools.left, tools.right, tools.show, tools.strip, tools.where, tools.remove, button('full_screen_maximize', 'Full screen', 'F11', () => fillScreen(!full)));
+const drawWindowButtons = (big) => $('winbtns').replaceChildren(...[['minimize', 'subtract', 'Minimize'], ['maximize', ...(big ? ['square_multiple', 'Restore'] : ['maximize', 'Maximize'])], ['close', 'dismiss', 'Close']].map(([a, i, l]) => h('button', { 'aria-label': l, title: l, tabindex: '-1', onclick: () => api.window(a) }, icon(i, 16))));
+drawWindowButtons(false);
 const previous = h('button', { id: 'previous', class: 'step', 'aria-label': 'Previous', onclick: () => step(-1) }, icon('chevron_left', 24));
 const next = h('button', { id: 'next', class: 'step', 'aria-label': 'Next', onclick: () => step(1) }, icon('chevron_right', 24));
 
@@ -47,6 +49,7 @@ function show() {
   if (!isPicture(f)) {
     pic = null;
     media = player(f, { autoplay: true, fail: () => { if (files[at] === f) problem(f); } });
+    media.el.controlsList?.add('nofullscreen');       // the whole viewer fills the screen instead, so the arrow keys keep working
     media.el.addEventListener('ended', () => { if (playing) step(1, true); });
     stage.replaceChildren(kindOf(f) === 'video' ? media.el : h('div', { id: 'song' }, cover(f), h('div', {}, f.name), media.el), previous, next);
   } else {
@@ -71,6 +74,7 @@ function show() {
 function problem(f) {
   pic = null; media = null;
   stage.replaceChildren(h('div', { id: 'problem' }, h('div', {}, `“${f.name}” can’t be shown.`), h('button', { onclick: () => api.open([f.path]).catch(() => {}) }, 'Open in default app')), previous, next);
+  if (playing) schedule();
 }
 
 function drawStrip() {
@@ -126,7 +130,11 @@ stage.addEventListener('wheel', (e) => {
   swipe = 0;
   if (pic) zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.002)), ...fromCentre(e));
 }, { passive: false });
-stage.addEventListener('dblclick', (e) => { if (e.target.closest('button, video')) return; if (fitted && zoom < 1) zoomTo(1, ...fromCentre(e)); else if (fitted) zoomTo(2, ...fromCentre(e)); else fit(); });
+stage.addEventListener('dblclick', (e) => {
+  if (e.target.closest('button, audio')) return;
+  if (e.target.closest('video')) { if (e.target.offsetHeight - e.offsetY > 90) fillScreen(!full); return; }      // not on the controls at the bottom
+  if (fitted && zoom < 1) zoomTo(1, ...fromCentre(e)); else if (fitted) zoomTo(2, ...fromCentre(e)); else fit();
+});
 stage.addEventListener('pointerdown', (e) => {
   if (e.button || !pic || e.target.closest('button')) return;
   const [x0, y0, px, py] = [e.clientX, e.clientY, x, y];
@@ -145,11 +153,12 @@ function step(by, wrap) {
   show();
 }
 let timer;
-function schedule() { clearTimeout(timer); if (isPicture(files[at])) timer = setTimeout(() => step(1, true), 4000); }
+/** Videos and songs move on when they end; pictures, and files that can't be shown, after four seconds. */
+function schedule() { clearTimeout(timer); if (!media) timer = setTimeout(() => step(1, true), 4000); }
+const fillScreen = (on) => api.window(on ? 'fill' : 'unfill');
 function slideshow(on) {
   playing = on;
-  document.body.classList.toggle('show', on);
-  if (on !== root.classList.contains('fullscreen')) api.window('fullscreen');
+  if (on !== full) fillScreen(on);
   if (on) schedule(); else clearTimeout(timer);
   tools.show.replaceChildren(icon(on ? 'pause' : 'slide_play'));
   requestAnimationFrame(layout);
@@ -161,33 +170,53 @@ async function trash() {
   try {
     const { failed } = await api.trash([f.path]);
     if (failed.length) throw new Error(failed[0].message);
-    files.splice(at, 1); at = Math.min(at, files.length - 1); show(); note(`“${f.name}” was moved to the Trash`);
+    removed.push({ f, at }); files.splice(at, 1); at = Math.min(at, files.length - 1); show(); note(`“${f.name}” was moved to the Trash`);
   } catch (e) { note(e.message); } finally { trash.busy = false; }
+}
+/** Undoes the last thing done in Exploraá. A file deleted here takes its old place again. */
+async function undo() {
+  try {
+    const what = await api.undo();
+    if (!what) return;
+    const last = removed.at(-1);
+    if (last && await api.describe(last.f.path)) { removed.pop(); at = clamp(last.at, 0, files.length); files.splice(at, 0, last.f); show(); }
+    note(`Undid ${what}`);
+  } catch (e) { note(e.message); }
 }
 function note(text) { $('count').textContent = text; setTimeout(() => { if (files[at]) $('count').textContent = `${at + 1} of ${files.length}`; }, 2600); }
 
 const KEYS = {
   ArrowRight: () => step(1), ArrowLeft: () => step(-1), ArrowDown: () => step(1), ArrowUp: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), Home: () => { at = 0; show(); }, End: () => { at = files.length - 1; show(); },
   '+': () => zoomBy(1.25), '=': () => zoomBy(1.25), '-': () => zoomBy(1 / 1.25), 0: fit, 1: () => zoomTo(1), z: () => level.click(),
-  r: () => rotate(90), R: () => rotate(-90), t: () => tools.strip.click(), F5: () => slideshow(!playing), F11: () => api.window('fullscreen'), f: () => api.window('fullscreen'), Delete: trash,
-  Escape: () => { if (playing) slideshow(false); else if (root.classList.contains('fullscreen')) api.window('fullscreen'); else api.window('close'); },
+  r: () => rotate(90), t: () => tools.strip.click(), F5: () => slideshow(!playing), F11: () => fillScreen(!full), f: () => fillScreen(!full), Delete: trash,
+  Escape: () => { if (playing) slideshow(false); else if (full) fillScreen(false); else api.window('close'); },
   ' ': () => { const v = media?.el; if (v) { if (v.paused) v.play(); else v.pause(); } else if (playing) slideshow(false); else step(1); },
 };
 addEventListener('keydown', (e) => {
   if (e.altKey || (e.shiftKey && e.key === 'Delete')) return;
-  const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); api.setClipboard('copy', [files[at].path]).then(() => note('Copied')); return; }
-  if (mod && e.key.toLowerCase() === 'w') { e.preventDefault(); api.window('close'); return; }
-  if (mod && (e.key === 'Backspace' || e.key.toLowerCase() === 'd')) { e.preventDefault(); trash(); return; }
+  const mod = e.ctrlKey || e.metaKey, key = e.key.length > 1 ? e.key : keyOf(e).toLowerCase();
+  if (mod && key === 'c') { e.preventDefault(); api.setClipboard('copy', [files[at].path]).then(() => note('Copied')); return; }
+  if (mod && key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+  if (mod && key === 'w') { e.preventDefault(); api.window('close'); return; }
+  if (mod && (key === 'Backspace' || key === 'd')) { e.preventDefault(); trash(); return; }
   if (mod && !['+', '=', '-', '0'].includes(e.key)) return;
   if (media && e.shiftKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); media.el.currentTime += e.key === 'ArrowLeft' ? -10 : 10; return; }
   if (e.key === ' ' && e.target.tagName === 'BUTTON' && !e.target.closest('#strip, .step')) return;
-  const run = KEYS[e.key];
+  const run = key === 'r' && e.shiftKey ? () => rotate(-90) : KEYS[key];
   if (run) { e.preventDefault(); e.stopPropagation(); run(); }
 }, true);     // before the controls of a video can take the arrow keys for themselves
 
+/** In full screen the buttons and the pointer go away until the mouse moves. */
 let idle;
-addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idle); if (playing || root.classList.contains('fullscreen')) idle = setTimeout(() => document.body.classList.add('idle'), 2200); });
-window.exploraa.on('window-state', (s) => { root.classList.toggle('fullscreen', s.fullscreen); if (!s.fullscreen) { document.body.classList.remove('idle'); if (playing) slideshow(false); } });
-window.exploraa.on('command', (id) => { if (id === 'closeTab') api.window('close'); else if (id === 'trash') trash(); else if (id === 'copy') api.setClipboard('copy', [files[at].path]).then(() => note('Copied')); else if (id === 'undo') api.undo().catch((e) => note(e.message)); });
+function awake() { document.body.classList.remove('idle'); clearTimeout(idle); if (full) idle = setTimeout(() => document.body.classList.add('idle'), 2200); }
+addEventListener('pointermove', awake);
+window.exploraa.on('window-state', (s) => {
+  drawWindowButtons(s.maximized);
+  if (s.fullscreen === full) return;
+  full = s.fullscreen;
+  root.classList.toggle('fullscreen', full); awake();
+  if (!full && playing) slideshow(false);
+});
+window.exploraa.on('pause', () => { media?.el.pause(); if (playing) slideshow(false); });
+window.exploraa.on('command', (id) => { if (id === 'closeTab') api.window('close'); else if (id === 'trash') trash(); else if (id === 'copy') api.setClipboard('copy', [files[at].path]).then(() => note('Copied')); else if (id === 'undo') undo(); });
 show();

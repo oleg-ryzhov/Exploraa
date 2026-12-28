@@ -7,10 +7,16 @@ const SOUND = /^(aac|mp3|opus|vorbis|flac|pcm_(u8|[su](16|24|32)[lb]e|f32le|mula
 const AHEAD = 40, BEHIND = 60;      // seconds kept ready after and before the current moment
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The volume is kept for good; silence only until the window is closed, so nothing is mute by surprise next time.
+const loudness = () => { const v = parseFloat(localStorage.volume); return v > 0 && v <= 1 ? v : 1; };
+
 /** Returns { el, stop }: a <video> or <audio> with controls, and a way to end it. `fail` is called if nothing can play it. */
 export function player(f, { autoplay = false, fail = () => {} } = {}) {
   const video = kindOf(f) === 'video';
   const el = h(video ? 'video' : 'audio', { controls: true, autoplay, preload: autoplay ? 'auto' : 'metadata' });
+  el.controlsList?.add('nodownload');        // the file is already here
+  el.volume = loudness(); el.muted = !!sessionStorage.muted;
+  el.addEventListener('volumechange', () => { if (el.volume) localStorage.volume = el.volume; if (el.muted || !el.volume) sessionStorage.muted = 1; else delete sessionStorage.muted; });
   const info = api.probe(f.path).catch(() => null);
   let stopped = false, stream = null, converting = false;
   const convert = async () => {

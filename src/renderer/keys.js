@@ -1,5 +1,5 @@
 // Keyboard shortcuts. Both Ctrl (as on Windows) and Command (as on a Mac) work.
-import { api } from './dom.js';
+import { api, keyOf } from './dom.js';
 import { menuOpen } from './popup.js';
 
 export const typing = () => {
@@ -24,12 +24,12 @@ const VIEWS = ['xl', 'l', 'm', 's', 'list', 'details', 'tiles', 'content'];
 const MOVES = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 export function chordOf(e) {
-  let { key } = e;
   const { code } = e;
+  let key = e.key.length > 1 ? e.key : keyOf(e);
   if (/^Digit\d$/.test(code)) key = code[5];
   else if (code === 'Period') key = '.';
   else if (code === 'Comma') key = ',';
-  else if (/^Key[A-Z]$/.test(code) && (key.length !== 1 || !/^[a-z]$/i.test(key))) key = code[3];
+  else if ((e.ctrlKey || e.metaKey) && !/^[\x20-\x7e]$/.test(key)) key = { BracketLeft: '[', BracketRight: ']' }[code] || key;
   if (key.length === 1) key = key.toUpperCase();
   return `${e.ctrlKey || e.metaKey ? 'Mod+' : ''}${e.altKey ? 'Alt+' : ''}${e.shiftKey ? 'Shift+' : ''}${key}`;
 }
@@ -93,15 +93,6 @@ export function listenForKeys(app) {
     }
     if (e.key.length === 1 && !mod && !e.altKey) { take(); view.typeAhead(e.key); }
   });
-
-  // Ctrl and the wheel change the icon size, as in Windows.
-  document.getElementById('content').addEventListener('wheel', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || app.page) return;
-    e.preventDefault();
-    if (Date.now() - (app.zoomedAt || 0) < 140) return;
-    const order = ['content', 'tiles', 'details', 'list', 's', 'm', 'l', 'xl'], i = order.indexOf(app.tab.view.mode) - Math.sign(e.deltaY);
-    if (order[i]) { app.zoomedAt = Date.now(); app.setView({ mode: order[i] }); }
-  }, { passive: false });
 }
 
 /** F6 moves between the address bar, the sidebar and the files. */

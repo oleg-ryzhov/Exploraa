@@ -138,6 +138,7 @@ const KEYS = [
   ['Getting around', [['Back, forward', 'Alt+← / →'], ['Up one folder', 'Alt+↑'], ['Address bar', 'Ctrl+L, Alt+D or F4'], ['Search', 'Ctrl+F, Ctrl+E or F3'], ['Refresh', 'F5'], ['Next part of the window', 'F6']]],
   ['Tabs and windows', [['New tab, close tab', 'Ctrl+T / W'], ['Reopen a closed tab', 'Ctrl+Shift+T'], ['Next, previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'], ['Go to a tab', 'Ctrl+1 to 9'], ['New window', 'Ctrl+N'], ['Full screen', 'F11']]],
   ['View', [['Icon sizes and layouts', 'Ctrl+Shift+1 to 8'], ['Bigger or smaller icons', 'Ctrl+scroll'], ['Quick Look or preview', 'Space'], ['Preview pane', 'Alt+P'], ['Details pane', 'Alt+Shift+P'], ['Hidden items', 'Ctrl+Shift+.'], ['Settings', 'Ctrl+,']]],
+  ['Pictures, videos and music', [['Next, previous file', '→ / ←'], ['Play or pause', 'Space'], ['Back, forward 10 seconds', 'Shift+← / →'], ['Zoom, fit', '+ / − / 0'], ['Rotate', 'R'], ['Full screen', 'F11 or double-click'], ['Slide show', 'F5'], ['Close', 'Esc']]],
 ];
 export const shortcutsDialog = (app) => modal((close) => [
   h('div', { class: 'dialog-body' }, app.isMac && h('p', { class: 'note' }, 'Command works in place of Ctrl, except with Tab and Space, which macOS keeps for itself.'), h('div', { class: 'keys-grid' }, KEYS.map(([title, list]) => h('section', {}, h('h4', {}, title), list.map(([what, keys]) => h('div', {}, h('span', {}, what), h('kbd', {}, keys))))))),

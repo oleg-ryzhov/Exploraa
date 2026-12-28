@@ -1,5 +1,5 @@
 // The window: tabs, locations, loading, and everything that acts on files.
-import { api, basename, debounce, dirname, h, isPath } from './dom.js';
+import { api, basename, debounce, dirname, h, isPath, keyOf } from './dom.js';
 import { collator, fmtCount, groupOf } from './format.js';
 import { COLUMNS, FileView } from './file-view.js';
 import { driveIcon, folderIcon, galleryIcon, homeIcon, macIcon, trashIcon } from './file-icons.js';
@@ -54,6 +54,7 @@ class App {
     const first = boot.paths || (old.length ? old.map((s) => s.loc) : [this.settings.startPage]);
     for (const loc of first) this.tabs.push(this.makeTab(loc));
     this.activate(this.tabs[Math.max(0, old.findIndex((s) => s.active))] || this.tabs[0]);
+    if (boot.select) this.locate(boot.select[0]);
   }
 
   listen() {
@@ -77,6 +78,7 @@ class App {
     on('clipboard', ({ mode, files }) => { this.clip = { mode, set: new Set(files) }; this.view.refreshMarks(); this.commands.update(); });
     on('window-state', (s) => { document.documentElement.classList.toggle('fullscreen', s.fullscreen); this.titleBar.setMaximized(s.maximized); });
     on('command', (id) => this.run(id, true));
+    on('locate', (p) => this.locate(p));
     on('focus', () => {
       if (!this.tab) return;
       if (!isPath(this.tab.loc) && this.tab.loc !== 'gallery:') this.refresh();
@@ -142,6 +144,7 @@ class App {
     for (let p = loc; p !== top; p = dirname(p)) out.unshift(p);
     return [...(top === icloud ? [] : ['mac:']), top, ...out];
   }
+  spaceChanged() { this.loadDrives().then(() => this.statusBar.update()); }
   async loadDrives() { this.drives = await api.drives().catch(() => []); }
 
   /* ---------- tabs ---------- */
@@ -149,7 +152,7 @@ class App {
   makeTab(loc) {
     return {
       id: nextTab++, loc, entries: [], items: [], groups: null, view: this.viewFor(loc), selected: new Set(), focus: null, anchor: null,
-      scroll: [0, 0], search: null, message: null, back: [], forward: [], stale: true, load: 0,
+      shut: new Set(), scroll: [0, 0], search: null, message: null, back: [], forward: [], stale: true, load: 0,
     };
   }
   activate(tab) {
@@ -167,6 +170,8 @@ class App {
     if (background) { this.titleBar.draw(); this.saveSession(); this.watch(); } else this.activate(tab);
     return tab;
   }
+  /** Opens folders behind the current tab, in the order given. */
+  openTabs(paths) { for (const p of [...paths].reverse()) this.openTab(p, { background: true }); }
   closeTab(tab = this.tab) {
     if (this.tabs.length === 1) { api.window('close'); return; }
     this.stopTask(tab);
@@ -195,20 +200,29 @@ class App {
     if (tab.back.length > 100) tab.back.shift();
     this.moveTo(tab, { loc, scroll: [0, 0] }, select);
   }
-  jump(from, to) {
-    const { tab } = this, next = tab[from].pop();
-    if (!next) return;
+  /** Goes back or forward. What is passed on the way stays reachable from the other button. */
+  jump(from, to, steps = 1) {
+    const { tab } = this;
+    if (tab[from].length < steps) return;
+    const passed = tab[from].splice(-steps), next = passed.shift();
     const child = isPath(next.loc) && tab.loc.startsWith(next.loc === '/' ? '/' : `${next.loc}/`) ? tab.loc : null;
-    tab[to].push(this.snapshot(tab));
+    tab[to].push(this.snapshot(tab), ...passed.reverse());
     this.moveTo(tab, next, next.focus ? [next.focus] : child ? [child] : null);
   }
   moveTo(tab, { loc, scroll, search }, select) {
     if (tab === this.tab) this.view.commitRename();
     this.stopTask(tab);
-    Object.assign(tab, { loc, scroll, search: null, entries: [], items: [], groups: null, selected: new Set(), focus: null, anchor: null, message: null, view: this.viewFor(loc), loaded: false });
+    Object.assign(tab, { loc, scroll, search: null, entries: [], items: [], groups: null, shut: new Set(), selected: new Set(), focus: null, anchor: null, message: null, view: this.viewFor(loc), loaded: false });
     if (tab === this.tab) { this.stopSizing(); this.navBar.draw(); this.sidebar.mark(); }
     if (search) { tab.search = { text: search }; this.startSearch(tab); } else this.load(tab, { select, scroll });
     this.titleBar.draw(); this.watch(); this.saveSession();
+  }
+  /** Shows a file in its folder: in this tab if the folder is open here already, else in a tab of its own. */
+  locate(p) {
+    const dir = dirname(p);
+    if (this.tab.loc !== dir || this.tab.search) this.openTab(dir);
+    this.load(this.tab, { select: [p] });
+    this.view.el.focus({ preventScroll: true });
   }
   up() {
     const { loc } = this.tab;
@@ -453,6 +467,7 @@ class App {
     this.set({ folderViews: { ...others, [key]: { ...tab.view } } });
     if (this.page) return;
     if (patch.mode) this.view.clearNodes();
+    if (patch.group) tab.shut = new Set();
     this.arrange(tab, { keep: true });
     if (tab.focus) this.view.reveal(tab.focus);
   }
@@ -511,7 +526,7 @@ class App {
     const broken = files.find((e) => e.broken);
     if (broken) return alertBox('This link is broken', `The item that “${broken.name}” points to can’t be found.`);
     if (dirs.length === 1 && !files.length) this.go(dirs[0].path);
-    else dirs.forEach((d) => this.openTab(d.path, { background: true }));
+    else this.openTabs(dirs.map((d) => d.path));
     if (files.length && this.settings.photoViewer && files.every(isMedia)) return this.viewMedia(files);
     if (files.length > 15 && !(await confirmBox(`Open ${fmtCount(files.length, 'file')}?`, 'Opening this many files at once may take a while.', 'Open'))) return;
     if (files.length) await this.attempt('This file couldn’t be opened', () => api.open(files.map((e) => e.path)));
@@ -529,6 +544,7 @@ class App {
     const r = await this.attempt(`Couldn’t ${kind} the files`, () => api.transfer(kind, paths, dir));
     if (r?.created.length && this.tab.loc === dir && !this.tab.search) await this.refresh({ select: r.created });
     else this.refresh();
+    this.spaceChanged();
     return r;
   }
   async syncClipboard() {
@@ -559,7 +575,7 @@ class App {
     if (!paths.length || !(await confirmBox('Delete permanently', `Permanently delete ${quote(paths)}? This can’t be undone.`, 'Delete', true))) return;
     const next = this.neighbour(paths);
     await this.attempt('Couldn’t delete', () => api.remove(paths));
-    this.refresh({ select: next ? [next] : null });
+    this.refresh({ select: next ? [next] : null }); this.spaceChanged();
   }
   /** What to select once these are gone, so deleting one after another needs no mouse. */
   neighbour(paths) {
@@ -574,6 +590,7 @@ class App {
     if (!(await confirmBox('Empty Trash', `Permanently delete ${entries.length === 1 ? `“${entries[0].name}”` : `all ${fmtCount(entries.length)}`} in the Trash? This can’t be undone.`, 'Empty Trash', true))) return;
     await this.attempt('Couldn’t empty the Trash', () => api.remove(entries.map((e) => e.path)));
     if (this.tab.loc === 'trash:') this.refresh();
+    this.spaceChanged();
   }
   async restore(paths) {
     const r = await this.attempt('Couldn’t restore', () => api.restore(paths));
@@ -629,7 +646,7 @@ class App {
   /** On a Mac, lets Ctrl+C, Ctrl+V and friends work in text fields too, as they do on Windows. */
   editingKeys(ev) {
     if (!this.isMac || !ev.ctrlKey || ev.metaKey || ev.altKey) return false;
-    const role = { c: 'copy', x: 'cut', v: 'paste', a: 'selectAll', z: ev.shiftKey ? 'redo' : 'undo', y: 'redo' }[ev.key.toLowerCase()];
+    const key = keyOf(ev).toLowerCase(), role = { c: 'copy', x: 'cut', v: 'paste', a: 'selectAll', z: ev.shiftKey ? 'redo' : 'undo', y: 'redo' }[key];
     if (!role) return false;
     ev.preventDefault(); api.editRole(role);
     return true;

@@ -139,7 +139,7 @@ export class NavBar {
 
   historyMenu(which, anchor) {
     const { app } = this, list = [...app.tab[which]].reverse().slice(0, 15), other = which === 'back' ? 'forward' : 'back';
-    if (list.length) showMenu(list.map((s, i) => ({ label: s.search ? `“${s.search}” in ${app.title(s.loc)}` : app.title(s.loc), img: app.iconOf(s.loc), run: () => { for (let k = 0; k < i; k++) app.tab[other].push(k ? app.tab[which].pop() : app.snapshot(app.tab)), k || app.tab[which].pop(); app.jump(which, other); } })), { anchor });
+    if (list.length) showMenu(list.map((s, i) => ({ label: s.search ? `“${s.search}” in ${app.title(s.loc)}` : app.title(s.loc), img: app.iconOf(s.loc), run: () => app.jump(which, other, i + 1) })), { anchor });
   }
 
   /* ---------- the path as buttons ---------- */
