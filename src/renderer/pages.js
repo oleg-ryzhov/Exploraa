@@ -1,5 +1,5 @@
 // The Home and This Mac pages.
-import { api, dirname, h } from './dom.js';
+import { api, dirname, h, icon } from './dom.js';
 import { fmtDate, fmtSize } from './format.js';
 import { showMenu } from './popup.js';
 import { iconFor } from './file-icons.js';
@@ -15,9 +15,24 @@ function card(app, loc, detail, extra) {
   return el;
 }
 
+/** A card with advice. Closing it is remembered. */
+function tip(app, key, title, text, buttons) {
+  return h('section', { class: 'tip' }, h('div', {}, h('b', {}, title), text, buttons ? h('p', {}, buttons) : null),
+    h('button', { class: 'twist', 'aria-label': 'Close', title: 'Close', onclick: () => app.set({ [key]: false }) }, icon('dismiss', 12)));
+}
+const button = (label, run) => h('button', { class: 'btn', onclick: run }, label);
+const started = (app) => tip(app, 'tips', 'Getting started', h('ul', {},
+  h('li', {}, h('b', {}, 'Click a file'), ' to see it in the pane on the right. Drag the edge of the pane to make it bigger.'),
+  h('li', {}, h('b', {}, 'Double-click a picture, video or song'), ' to open it in a window of its own. The arrow keys ← → go to the next file.'),
+  h('li', {}, h('b', {}, 'Use the shortcuts you know'), ' from Windows, such as Ctrl+C, Ctrl+V and F2. Press F1 to see them all.')),
+[button('Got it', () => app.set({ tips: false })), ' ', button('User guide', () => app.run('guide'))]);
+const trashHidden = (app) => tip(app, 'trashTip', 'One permission is missing', h('p', {}, 'macOS hides the Trash from Exploraá, so the Trash page stays empty and Ctrl+Z may not bring back a deleted file. Turn on Exploraá under Full Disk Access, then open the app again.'),
+  [button('Open System Settings', () => api.privacySettings())]);
+
 export function homePage(app) {
-  const recent = h('div');
-  const el = h('div', { class: 'page', tabindex: '-1' },
+  const recent = h('div'), tips = h('div', { class: 'tips' }, app.settings.tips ? started(app) : null);
+  if (app.settings.trashTip) api.trashDenied().then((yes) => { if (yes) tips.prepend(trashHidden(app)); }, () => {});
+  const el = h('div', { class: 'page', tabindex: '-1' }, tips,
     h('h3', {}, 'Quick access'), h('div', { class: 'cards' }, (app.settings.pinned || []).map((p) => card(app, p, app.pretty(dirname(p))))),
     h('h3', {}, 'Recent'), recent);
   const { recents } = app.settings;

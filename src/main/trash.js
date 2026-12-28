@@ -76,6 +76,11 @@ export class Trash {
     return out;
   }
 
+  /** macOS hides the Trash from apps without Full Disk Access; then bringing back a deleted file may fail. */
+  async denied() {
+    try { await fs.readdir(trashDirFor(os.homedir())); return false; } catch (e) { return e.code === 'EPERM' || e.code === 'EACCES'; }
+  }
+
   async list() {
     await this.load();
     const entries = [];

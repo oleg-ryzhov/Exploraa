@@ -108,7 +108,7 @@ class App {
     if (has('pinned', 'showSidebar', 'sidebarWidth')) this.sidebar.draw();
     if (has('sidePane', 'paneWidth')) { this.pane.resize(); this.pane.update(); }
     if (has('galleryFolders') && this.tab.loc === 'gallery:') this.load(this.tab, {});
-    if (has('recents', 'pinned') && this.tab.loc === 'home:') this.load(this.tab, { keep: true });
+    if (has('recents', 'pinned', 'tips', 'trashTip') && this.tab.loc === 'home:') this.load(this.tab, { keep: true });
     this.commands.update();
   }
   applyTheme() { document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches); }

@@ -153,6 +153,19 @@ test('the window', async (t) => {
   assert.deepEqual(x.errors, []);
 });
 
+test('the advice on the Home page can be closed for good', async (t) => {
+  const x = await start(t), { page, shot } = x, tips = () => page.locator('.tip > div > b').allInnerTexts();
+  await until(tips, same(['Getting started'])); await shot('home');
+  await page.getByRole('button', { name: 'Got it' }).click(); await until(tips, same([]));
+  await x.go(x.at('Docs')); await page.evaluate(() => window.app.go('home:')); await until(() => page.locator('.page').count());
+  assert.deepEqual(await tips(), []);
+  // As on a Mac that hides the Trash.
+  await x.app.evaluate(async (_e) => { const fs = process.getBuiltinModule('node:fs/promises'); fs.readdir = async () => { throw Object.assign(new Error('no'), { code: 'EPERM' }); }; });
+  await page.evaluate(() => window.app.show()); await until(tips, same(['One permission is missing'])); await shot('home-permission');
+  await page.locator('.tip .twist').click(); await until(tips, same([]));
+  assert.deepEqual(x.errors, []);
+});
+
 test('tabs come back after a restart', async (t) => {
   const { page } = await start(t, { restoreTabs: true, session: [{ loc: 'mac:', active: true }, { loc: 'home:' }] });
   assert.equal(await page.evaluate(() => window.app.tabs.length), 2);

@@ -18,6 +18,8 @@ export const DEFAULTS = {
   folderSizes: false,
   globalShortcut: false,
   photoViewer: true,          // open pictures, videos and music in Exploraá's own viewer
+  tips: true,                 // the “Getting started” card, until it is closed
+  trashTip: true,             // the card about Full Disk Access, until it is closed
   showSidebar: true,
   sidePane: 'preview',        // '' | preview | details
   sidebarWidth: 232,

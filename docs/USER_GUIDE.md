@@ -1,5 +1,6 @@
 # Exploraá user guide
 
+- [In one minute](#in-one-minute)
 - [First start](#first-start)
 - [The window](#the-window)
 - [Opening and moving around](#opening-and-moving-around)
@@ -18,11 +19,18 @@
 - [Problems and answers](#problems-and-answers)
 - [Limits](#limits)
 
+## In one minute
+
+- **See a file without opening it:** click it once. It appears in the pane on the right. Drag the left edge of that pane to make it as big as you like. `Alt+P` hides it and brings it back.
+- **Open a picture, video or song in its own window:** double-click it.
+- **Go to the next or previous file there:** press `→` or `←`. `Esc` closes the window.
+- **Everything else** works as in Windows: `Ctrl+C`, `Ctrl+V`, `Ctrl+Z`, `F2` to rename, `Delete` to delete. Press `F1` to see all shortcuts.
+
 ## First start
 
-1. Install the app as described in the [README](../README.md#install) and open it.
+1. Install the app as described in the [README](../README.md#install) and open it. If you open it straight from the download, it offers to move itself to Applications. Click **Move to Applications**.
 2. macOS asks for permission the first time you open Desktop, Documents, Downloads or an external disk. Click **Allow**.
-3. Recommended: turn on **Full Disk Access**. Without it, macOS hides the contents of the Trash from every app except Finder, so the Trash page stays empty and undoing a deletion may not work. Open **··· › Settings › Permissions › Open System Settings**, and turn on Exploraá in the list. Then quit Exploraá and open it again.
+3. Recommended: turn on **Full Disk Access**. Without it, macOS hides the contents of the Trash from every app except Finder, so the Trash page stays empty and undoing a deletion may not work. Open **··· › Settings › Permissions › Open System Settings**, and turn on Exploraá in the list. Then quit Exploraá and open it again. The Home page reminds you while this permission is missing. If you'd rather not turn it on, close the reminder and it stays away.
 
 To have it always at hand, right-click its icon in the Dock and choose **Options › Keep in Dock**. You can also open a window from any app with `Ctrl+Alt+E` once you turn that on in [Settings](#settings).
 
@@ -326,6 +334,8 @@ macOS takes some keys before any app sees them. Either use the other key given h
 **macOS says the app can't be opened or can't be checked.** Try to open it once, then click **Open Anyway** in **System Settings › Privacy & Security**.
 
 **The Trash is empty, though it shouldn't be.** Turn on Full Disk Access, as described under [First start](#first-start), and restart the app.
+
+**Exploraá offers to move to Applications.** It was opened from the download instead of from the Applications folder. Let it move: otherwise macOS may keep asking for permissions, and the app is gone once you eject the disk image.
 
 **A folder says I don't have access.** Allow it in **System Settings › Privacy & Security › Files and Folders**, or turn on Full Disk Access.
 

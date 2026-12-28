@@ -24,6 +24,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const PRELOAD = path.join(import.meta.dirname, 'preload.cjs');
 const APP = 'exploraa://app/renderer/';
+const GUIDE = 'https://github.com/oleg-ryzhov/Exploraa/blob/main/docs/USER_GUIDE.md';
 let settings, trash;
 const explorers = new Set();     // file windows, most recently focused last
 const watchers = new Map();      // webContents id → Map(dir → FSWatcher)
@@ -424,6 +425,8 @@ const api = {
   quickLook: (wc, p) => { if (mac.isMac) BrowserWindow.fromWebContents(wc).previewFile(p); },
   share: (wc, paths) => { if (mac.isMac) new ShareMenu({ filePaths: paths }).popup({ window: BrowserWindow.fromWebContents(wc) }); },
   eject: (_wc, volume) => mac.eject(volume),
+  guide: () => shell.openExternal(GUIDE),
+  trashDenied: () => trash.denied(),
   privacySettings: () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'),
 
   viewer: (_wc, files, index) => { addRecents([files[index].path]); openViewer(files, index); },
@@ -483,6 +486,26 @@ ipcMain.on('drag', async (e, files) => {
 
 /* ---------- app lifecycle ---------- */
 
+/**
+ * Opened straight from the download, the app would lose its permissions and be gone once the disk
+ * image is ejected. Returns true if it moved: it then starts again from Applications by itself.
+ */
+async function moveToApplications() {
+  if (!mac.isMac || !app.isPackaged || app.isInApplicationsFolder() || !/^\/Volumes\/|\/AppTranslocation\/|\/Downloads\//.test(process.execPath)) return false;
+  if (process.env.EXPLORAA_TEST !== 'move') {
+    if (process.env.EXPLORAA_TEST) return false;
+    const { response } = await dialog.showMessageBox({
+      type: 'question', message: 'Move Exploraá to the Applications folder?', buttons: ['Move to Applications', 'Not now'], defaultId: 0, cancelId: 1,
+      detail: 'It is running from the download. In Applications it is easy to find, and macOS remembers what you allow it to do.',
+    });
+    if (response) return false;
+  }
+  try { return app.moveToApplicationsFolder(); } catch (e) {
+    dialog.showMessageBoxSync({ type: 'info', message: 'Exploraá couldn’t be moved', detail: `Quit it and drag it to Applications yourself.\n\n${e.message}` });
+    return false;
+  }
+}
+
 const pending = [];
 const openExternal = (p) => {
   if (!app.isReady() || !settings) return pending.push(p);
@@ -507,6 +530,7 @@ app.whenReady().then(async () => {
   settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
   trash = new Trash({ trashItem: (p) => shell.trashItem(p), indexFile: path.join(app.getPath('userData'), 'trash.json') });
   nativeTheme.themeSource = settings.data.theme;
+  if (await moveToApplications()) return;
   clearPreviews();
   serve();
   buildMenu((win, id) => win.webContents.send('command', id), () => createWindow());

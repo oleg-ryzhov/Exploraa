@@ -1,7 +1,7 @@
 {
   "name": "exploraa",
   "productName": "Exploraá",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A file manager for the Mac that works like Windows 11 File Explorer",
   "private": true,
   "type": "module",
@@ -10,7 +10,8 @@
     "start": "electron .",
     "test": "node --test \"test/unit/*.test.js\"",
     "test:app": "node --test --test-concurrency=1 \"test/app/*.test.js\"",
-    "test:mac": "node --test \"test/mac/*.test.js\"",
+    "test:mac": "node --test \"test/mac/mac.test.js\"",
+    "test:install": "node --test \"test/mac/install.test.js\"",
     "icons": "node scripts/icons.mjs",
     "package": "node scripts/package.mjs"
   },

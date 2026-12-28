@@ -109,7 +109,7 @@ export class Commands {
       this.item('Select all', 'selectAll', { icon: 'select_all_on', key: 'Ctrl+A', disabled: !!app.page }), this.item('Select none', 'selectNone', { disabled: !sel.length }), this.item('Invert selection', 'invertSelection', { disabled: !!app.page }), '-',
       app.isMac && this.item('Open in Terminal', 'terminal', { icon: 'window_console', disabled: !app.folder }),
       this.item('Properties', 'properties', { icon: 'info', key: 'Alt+Enter', disabled: !sel.length && !isPath(app.tab.loc) }), '-',
-      this.item('Keyboard shortcuts', 'shortcuts', { icon: 'keyboard', key: 'F1' }), this.item('Settings', 'settings', { icon: 'settings', key: 'Ctrl+,' }),
+      this.item('User guide', 'guide', { icon: 'document_text' }), this.item('Keyboard shortcuts', 'shortcuts', { icon: 'keyboard', key: 'F1' }), this.item('Settings', 'settings', { icon: 'settings', key: 'Ctrl+,' }),
     ];
   }
 
@@ -205,6 +205,7 @@ export class Commands {
       if (target && app.tab.loc === dirname(target) && !app.tab.search) app.refresh({ select: [target] });
     };
     const actions = {
+      guide: () => api.guide(),
       settings: () => settingsDialog(app), shortcuts: () => shortcutsDialog(app),
       newTab: () => app.openTab(undefined, { after: false }), reopenTab: () => app.reopenTab(), closeTab: () => app.closeTab(), nextTab: () => app.stepTab(1), previousTab: () => app.stepTab(-1),
       duplicateTab: () => app.openTab(app.tab.loc), newWindow: () => api.newWindow([app.tab?.loc || 'home:']), closeWindow: () => api.window('close'), fullscreen: () => api.window('fullscreen'),
