@@ -347,6 +347,8 @@ macOS takes some keys before any app sees them. Either use the other key given h
 
 **A video or song has no sound.** Click the loudspeaker below it. The volume is kept from one file to the next.
 
+**Which language does a film with several sound tracks play in?** The one the film is marked to start with. You can't switch to another one in Exploraá; use **Open in default app** for that.
+
 **Do shortcuts work with a Russian or Greek keyboard?** Yes. The letters are taken from their place on the keyboard, so `Ctrl+C` is always the same key.
 
 **Where are my settings?** In `~/Library/Application Support/Exploraa`. Delete `settings.json` there while the app is closed to start afresh.

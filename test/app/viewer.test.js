@@ -192,6 +192,21 @@ test('the viewer', { timeout: 240000 }, async (t) => {
     await close(v);
   });
 
+  await t.test('a film in two languages plays the one it is marked with', async () => {
+    // The first sound track of this film is silent, the second is a tone and marked as the main one.
+    const v = await open(async () => { await x.find('song.wma'); await item('song.wma').dblclick(); });
+    await v.evaluate(() => { const real = window.fetch; window.asked = []; window.fetch = (u, o) => { window.asked.push(String(u)); return real(u, o); }; });
+    await v.keyboard.press('ArrowRight');
+    await until(() => look(v), (s) => s.name === 'two languages.mkv' && s.shows === 'video');
+    const asked = await until(() => v.evaluate(() => window.asked.find((u) => u.includes('two%20languages'))));
+    const loud = (url) => v.evaluate(async (u) => {
+      const sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await (await fetch(u)).arrayBuffer());
+      return sound.getChannelData(0).reduce((m, n) => Math.max(m, Math.abs(n)), 0) > 0.05;
+    }, url);
+    assert.equal(await loud(asked), true); assert.equal(await loud(asked.replace('&a=1', '&a=0')), false);
+    await close(v);
+  });
+
   await t.test('a deleted file comes back with Ctrl+Z', async () => {
     const v = await open(async () => { await x.find('e middle.png'); await item('e middle.png').dblclick(); }), n = media.indexOf('e middle.png') + 1;
     await until(() => look(v), (s) => s.shows === 'picture');

@@ -34,7 +34,8 @@ export function player(f, { autoplay = false, fail = () => {} } = {}) {
     // A picture or a sound track that Chromium doesn't know is left out without an error.
     if (video) {
       el.addEventListener('loadedmetadata', async () => { if (!converting && !el.videoWidth && (await info)?.video) convert(); });
-      info.then((i) => { if (i?.audio && !SOUND.test(i.audio)) convert(); });
+      // It also always plays the first sound track, even if the film starts with another one.
+      info.then((i) => { if (i?.audio && (i.track || !SOUND.test(i.audio))) convert(); });
     }
     el.src = fileURL('file', f.path, `?v=${f.mtime}`);
   } else convert();
@@ -59,7 +60,7 @@ function converted(el, f, info, autoplay, fail) {
       if (buffer.buffered.length) { buffer.remove(0, Infinity); await settled(); }
       if (stale()) return;
       buffer.timestampOffset = from;
-      const res = await fetch(fileURL('convert', f.path, `?t=${from}&v=${+!!info.video}&a=${+!!info.audio}`), { signal: mine.signal });
+      const res = await fetch(fileURL('convert', f.path, `?t=${from}&v=${+!!info.video}&a=${info.audio ? info.track : ''}`), { signal: mine.signal });
       if (!res.ok) throw new Error('Not converted');
       const reader = res.body.getReader();
       for (;;) {

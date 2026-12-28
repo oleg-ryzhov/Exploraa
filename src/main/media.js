@@ -151,7 +151,7 @@ export function serve() {
         return src ? await serveFile(src, request) : new Response(null, { status: 415 });
       }
       if (url.host === 'convert') {
-        const ask = url.searchParams, out = convert(file, Math.max(0, Number(ask.get('t')) || 0), { video: ask.get('v') === '1', audio: ask.get('a') === '1' });
+        const ask = url.searchParams, out = convert(file, Math.max(0, Number(ask.get('t')) || 0), { video: ask.get('v') === '1', audio: /^\d+$/.test(ask.get('a')) ? Number(ask.get('a')) : null });
         return new Response(out && Readable.toWeb(out), { status: out ? 200 : 415, headers: { 'content-type': 'video/mp4', 'cache-control': 'no-store', 'access-control-allow-origin': 'exploraa://app' } });
       }
     } catch (e) { return new Response(null, { status: e.code === 'ENOENT' ? 404 : 500 }); }

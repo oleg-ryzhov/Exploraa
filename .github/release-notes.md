@@ -5,6 +5,7 @@ A file manager for the Mac that works like Windows 11 File Explorer, with a prev
 - The Home page explains the preview pane, the viewer and the shortcuts in three lines, until you close it.
 - It also tells you if macOS hides the Trash from the app, with a button that opens the right settings.
 - Opened straight from the download, the app offers to move itself to the Applications folder.
+- A film with several sound tracks plays the one it is marked to start with, not always the first.
 - **User guide** is in the **···** menu and in the Help menu.
 
 To update, quit Exploraá, follow the steps below and choose **Replace**. Your settings stay. macOS may ask for the permissions again.
