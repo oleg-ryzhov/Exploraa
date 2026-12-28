@@ -1,7 +1,7 @@
 {
   "name": "exploraa",
   "productName": "Exploraá",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A file manager for the Mac that works like Windows 11 File Explorer",
   "private": true,
   "type": "module",

@@ -59,7 +59,7 @@ Exploraá needs macOS 13 or later, on an Apple silicon or Intel Mac.
 | **Chip** Apple M1, M2, M3 or later | [Exploraa-Apple-silicon.dmg](https://github.com/oleg-ryzhov/Exploraa/releases/latest/download/Exploraa-Apple-silicon.dmg) |
 | **Processor** Intel | [Exploraa-Intel.dmg](https://github.com/oleg-ryzhov/Exploraa/releases/latest/download/Exploraa-Intel.dmg) |
 
-Open the `.dmg` and drag Exploraá to Applications. All versions are on the [download page](https://github.com/oleg-ryzhov/Exploraa/releases).
+Open the `.dmg` and drag Exploraá to Applications. To update, quit the app, do the same and choose **Replace**; your settings stay. All versions are on the [download page](https://github.com/oleg-ryzhov/Exploraa/releases).
 
 The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. To allow it, try to open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. A copy you built yourself opens normally.
 
