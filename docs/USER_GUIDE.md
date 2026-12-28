@@ -38,7 +38,6 @@ To have it always at hand, right-click its icon in the Dock and choose **Options
 - **Command bar**: New, cut, copy, paste, rename, share, delete, Sort, View, and **···** for everything else.
 - **Sidebar**: Home, Gallery, your pinned folders, This Mac with your disks, and the Trash.
 - **Status bar**: the number of items, the size of the selection, free space, and buttons for the details and large icons views.
-
 - **Preview pane**, on the right: shows the selected file. See [below](#preview-and-details-panes).
 
 Drag the edges of the sidebar and of the preview pane to make them wider or narrower.
@@ -50,7 +49,7 @@ Drag the edges of the sidebar and of the preview pane to make them wider or narr
 | To do this | Do this |
 | --- | --- |
 | Open a file or folder | Double-click, or `Enter` |
-| Go back or forward | `Alt+←` / `Alt+→`, `Backspace`, or the side buttons of a mouse |
+| Go back or forward | `Alt+←` / `Alt+→`, `Backspace`, or the side buttons of a mouse. Right-click the arrows at the top for a list of where you have been. |
 | Go to the folder above | `Alt+↑` |
 | Type a path | `Ctrl+L`, `Alt+D` or `F4`. Suggestions appear as you type. `~` is your home folder. |
 | Open in a new tab | `Ctrl+Enter`, or click with the middle button |
@@ -87,7 +86,7 @@ Right-click a tab to duplicate it, move it to a new window, or close the others.
 | To another disk | Copies |
 | With `Ctrl` or `Alt` held | Copies |
 | With `Shift` held | Moves |
-| From another app into Exploraá | Copies, unless `Shift` is held |
+| From another app or another Exploraá window | Copies, unless `Shift` is held |
 
 A label next to the pointer tells you what will happen before you let go.
 
@@ -131,7 +130,7 @@ In the details view:
 - Drag the line between two headings to resize a column.
 - Right-click the headings to choose columns or to size them all to fit.
 
-**Sort › Group by** puts items under headings such as Today and Yesterday. Click a heading to fold it.
+**Sort › Group by** puts items under headings such as Today and Yesterday. Click a heading to fold it. It stays folded until you leave the folder.
 
 **Folder sizes**: turn on **Show folder sizes** in Settings. They are measured in the background. Press `F5` to measure again.
 
@@ -152,7 +151,7 @@ The **preview pane** is on the right from the start. Click a file once to see it
 
 ![The viewer](images/viewer.png)
 
-Double-click any picture, video or song. It opens in a new window, and videos and songs start playing. Press `→` for the next file in the folder and `←` for the previous one, whatever kind it is. The order is the same as in the main window, and you don't have to select anything first. The arrows at the edges of the window do the same with the mouse.
+Double-click any picture, video or song. It opens in a new window, and videos and songs start playing. Press `→` for the next file in the folder and `←` for the previous one, whatever kind it is. The order is the same as in the main window, and you don't have to select anything first. The arrows at the edges of the window do the same with the mouse, and so does a sideways swipe on a trackpad.
 
 To go through only some of the files, select those and press `Enter`.
 
@@ -162,18 +161,26 @@ To go through only some of the files, select those and press `Enter`.
 | `Space` | Play and pause a video or song; next picture |
 | `Shift+←` `Shift+→` | Back or forward 10 seconds in a video or song |
 | `Home` `End` | First, last |
-| `+` `-` or scroll | Zoom |
-| `0` | Fit to the window |
-| `F11` | Full screen |
+| `F11` or `F` | Full screen, and back |
+| `F5` | Start or stop the slide show |
+| `+` `-` or scroll | Zoom a picture |
+| `0` / `1` | Fit the picture to the window, or show it at its real size |
+| `R` / `Shift+R` | Turn a picture right or left |
+| `T` | Show or hide the strip of pictures |
 | `Ctrl+C` | Copy the file |
-| `Delete` | Move to the Trash and show the next one |
-| `Esc` | Close |
+| `Delete` or `Ctrl+D` | Move to the Trash and show the next one |
+| `Ctrl+Z` | Undo, for example to bring back the file you just deleted |
+| `Esc` | Leave full screen or the slide show; otherwise close |
 
-The viewer opens at the size and place where you last closed it.
+The buttons at the top do the same, and one of them shows the file in its folder. Turning a picture changes only what you see, not the file.
 
-If you delete a file by mistake, go back to the main window and press `Ctrl+Z`.
+**Full screen**: double-click a video, or press `F11`. The buttons go away when the mouse rests and come back when you move it. The arrow keys work as before. Double-clicking a picture zooms in and out instead.
 
-The buttons at the top also rotate, start a slide show, show or hide the strip of pictures, and show the file in its folder. Rotating changes only what you see, not the file.
+**Slide show**: each picture stays for four seconds. Videos and songs play to the end.
+
+**Volume**: the viewer and the preview pane remember it. Mute lasts until you close the window.
+
+The viewer opens at the size and place where you last closed it. You can have several open. Opening another file pauses the ones that are playing.
 
 **What it can show**
 
@@ -185,7 +192,7 @@ The buttons at the top also rotate, start a slide show, show or hide the strip o
 
 Older formats are converted while they play. The file itself never changes. They may take a second or two to start.
 
-If a file is damaged or can't be shown, the viewer says so and offers to open it in another app. The arrow keys still take you on to the next one. Films and songs with copy protection, such as rentals from Apple, only play in Apple's own apps.
+If a file is damaged or can't be shown, the viewer says so and offers to open it in another app. The arrow keys still take you on to the next one, and a slide show goes on by itself. Films and songs with copy protection, such as rentals from Apple, only play in Apple's own apps.
 
 If you would rather use Preview, QuickTime or Music, turn off **Open photos, videos and music in Exploraá** in Settings. **Open in default app** in the right-click menu does it for one file.
 
@@ -256,6 +263,7 @@ Open them with `Ctrl+,` or from the **···** menu.
 | `Shift+Delete` | Delete permanently |
 | `Alt+Enter` | Properties |
 | `Ctrl+Shift+C` | Copy as path |
+| `Tab` while renaming | Next file |
 | `Space` | Quick Look |
 
 ### Selecting
@@ -294,7 +302,10 @@ Open them with `Ctrl+,` or from the **···** menu.
 | `Ctrl+Shift+1` to `8` | Views |
 | `Alt+P` / `Alt+Shift+P` | Preview pane, details pane |
 | `Ctrl+Shift+.` | Hidden items |
+| `Ctrl+scroll` | Bigger or smaller icons |
 | `Ctrl+,` | Settings |
+
+The viewer has [its own list](#pictures-videos-and-music).
 
 ## Keys that macOS uses itself
 
@@ -323,6 +334,10 @@ macOS takes some keys before any app sees them. Either use the other key given h
 **Ctrl+click opens nothing.** That is the Windows behaviour. Use a right-click or a two-finger click, or change **Ctrl and click** in Settings.
 
 **How do I make it the default instead of Finder?** macOS doesn't let another app replace Finder for the desktop or for “Show in Finder” in other apps. Finder keeps running next to Exploraá.
+
+**A video or song has no sound.** Click the loudspeaker below it. The volume is kept from one file to the next.
+
+**Do shortcuts work with a Russian or Greek keyboard?** Yes. The letters are taken from their place on the keyboard, so `Ctrl+C` is always the same key.
 
 **Where are my settings?** In `~/Library/Application Support/Exploraa`. Delete `settings.json` there while the app is closed to start afresh.
 

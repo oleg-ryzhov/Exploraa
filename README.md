@@ -29,7 +29,7 @@ Exploraá takes over from Finder for everyday work with files. The layout, the m
 - **Tabs and windows**, with reopening of closed tabs and, if you like, of last time's tabs
 - **Eight views**, from extra large icons to details, with grouping, sorting and columns you can resize
 - **Preview and details panes** for pictures, video, sound, PDF and text; Quick Look with the space bar
-- **Viewer** for pictures, videos and music in its own window, with arrow keys, zoom, rotate, slide show and a filmstrip
+- **Viewer** for pictures, videos and music in its own window, with arrow keys, full screen, zoom, rotate, slide show and a filmstrip
 - **Gallery** of the pictures in the folders you choose
 - **Search as you type**, with filters such as `kind:photo size:>5mb date:2026-03`
 - **Address bar** you can click through or type into
