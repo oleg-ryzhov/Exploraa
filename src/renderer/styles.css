@@ -179,7 +179,8 @@ body.resizing iframe, body.resizing video, body.dragging iframe { pointer-events
 .tip li { margin: 3px 0; }
 .tip b { font-weight: 600; }
 .tip p { margin: 8px 0 0; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 4px; }
+.cards.drives { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
 .card { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 5px; text-align: left; min-width: 0; }
 .card:hover { background: var(--row-hover); }
 .card:focus { background: var(--sel); }

@@ -76,7 +76,7 @@ export function macPage(app) {
   const folders = [desktop, documents, downloads, pictures, music, videos, applications, icloud, home].filter(Boolean);
   return h('div', { class: 'page', tabindex: '-1' },
     h('h3', {}, 'Folders'), h('div', { class: 'cards' }, folders.map((p) => card(app, p, app.pretty(dirname(p))))),
-    h('h3', {}, 'Devices and drives'), h('div', { class: 'cards' }, app.drives.map((d) => {
+    h('h3', {}, 'Devices and drives'), h('div', { class: 'cards drives' }, app.drives.map((d) => {
       const used = d.total ? 1 - d.free / d.total : 0;
       return card(app, d.path, d.total ? `${fmtSize(d.free)} free of ${fmtSize(d.total)}` : '', d.total ? h('div', { class: `usage${used > 0.9 ? ' full' : ''}` }, h('i', { style: { width: `${Math.round(used * 100)}%` } })) : null);
     })));
