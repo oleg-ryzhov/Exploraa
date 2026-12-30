@@ -33,7 +33,10 @@ test('takes over from Finder', { skip: !(process.platform === 'darwin' && proces
   const showing = (loc, selected = '') => until(async () => {
     for (const w of windows()) if (w !== page && await w.evaluate(([l, s]) => window.app?.tab?.loc === l && window.app.tab.loaded && (!s || window.app.selection().some((e) => e.path.normalize() === s.normalize())), [loc, selected]).catch(() => false)) return w;
     return null;
-  }, `a window with ${loc}`);
+  }, `a window with ${loc}`).catch(async (e) => {
+    const seen = await Promise.all(windows().map((w) => w.evaluate(() => `${window.app?.tab?.loc} [${window.app?.selection().map((x) => x.path)}] ${document.querySelector('dialog, .empty')?.textContent || ''}`).catch(String)));
+    throw new Error(`${e.message}, but found ${seen.join(' | ')}. ${JSON.stringify(await now())}`);
+  });
   const close = (w) => w.evaluate(() => { window.app.run('closeWindow'); });
 
   await t.test('without being asked', async () => {
