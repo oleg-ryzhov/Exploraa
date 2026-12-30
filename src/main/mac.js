@@ -63,14 +63,17 @@ export const appsFor = (file) => jxa(`
  * Programs that are already running may ask the old one until they are started again.
  */
 export async function setFolderApp(id) {
-  const status = await jxa(`
+  // From macOS 26 on, this is refused and folders stay with Finder. “Show in Finder” can still be answered.
+  await jxa(`
     ObjC.import('CoreServices');
     return Number($.LSSetDefaultRoleHandlerForContentType($('public.folder'), 0xFFFFFFFF, $(input)));`, id);
-  if (status) throw new Error(`macOS refused the change (${status}).`);
   if (id === FINDER) await run('/usr/bin/defaults', ['delete', '-g', 'NSFileViewer']).catch(() => {});      // it may not be there
   else await run('/usr/bin/defaults', ['write', '-g', 'NSFileViewer', '-string', id]);
 }
 export const FINDER = 'com.apple.finder';
+export const foldersToo = () => isMac && parseInt(process.getSystemVersion(), 10) < 26;
+/** Shows a folder in Finder itself, also when another app has taken over from it. */
+export const openInFinder = (dir) => run('/usr/bin/open', ['-b', FINDER, dir]);
 
 /** The app that opens this folder, and the one that shows files for other apps. */
 export async function folderApps(dir) {

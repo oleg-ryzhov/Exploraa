@@ -117,7 +117,7 @@ export function settingsDialog(app) {
       pick('startPage', 'New tabs open', null, places), flip('restoreTabs', 'Reopen tabs from last time'), flip('singleClick', 'Open items with a single click'),
       flip('photoViewer', 'Open photos, videos and music in Exploraá', 'Move through the whole folder with the arrow keys'),
       flip('globalShortcut', 'Open a window from any app', 'Ctrl+Alt+E', (ok, box) => { if (!ok) { box.checked = false; app.set({ globalShortcut: false }); toast('Another app already uses Ctrl+Alt+E.'); } }),
-      app.isMac && flip('replaceFinder', 'Use Exploraá instead of Finder', 'Folders and “Show in Finder” in other apps open here, and Exploraá starts with the Mac', (ok, box) => { if (!ok) { s.replaceFinder = box.checked = !box.checked; toast('This works once Exploraá is in the Applications folder.'); } }),
+      app.isMac && flip('replaceFinder', 'Use Exploraá instead of Finder', `${app.foldersToo ? 'Folders and “Show in Finder”' : '“Show in Finder”'} in other apps open${app.foldersToo ? '' : 's'} here, and Exploraá starts with the Mac`, (ok, box) => { if (!ok) { s.replaceFinder = box.checked = !box.checked; toast('This works once Exploraá is in the Applications folder.'); } }),
       h('h4', {}, 'Files and folders'),
       flip('showHidden', 'Show hidden items'), flip('showExtensions', 'Show file name extensions'), flip('foldersFirst', 'Keep folders above files'), flip('folderSizes', 'Show folder sizes', 'Measured in the background'),
       flip('showCheckboxes', 'Item check boxes'), flip('confirmTrash', 'Ask before moving items to the Trash'),

@@ -277,7 +277,7 @@ const api = {
     }
     if (!settings.data.galleryFolders) settings.set({ galleryFolders: [folders.pictures].filter(Boolean) });
     return {
-      settings: settings.data, folders, isMac: mac.isMac, replaces: installed() && settings.data.replaceFinder, version: app.getVersion(), history: history.state(),
+      settings: settings.data, folders, isMac: mac.isMac, replaces: installed() && settings.data.replaceFinder, foldersToo: mac.foldersToo(), version: app.getVersion(), history: history.state(),
       paths: win.openPaths, select: win.openSelect, command: win.openCommand, restore: win.isFirst && !win.openPaths, clip: { mode: clip.mode, files: clip.files },
     };
   },
@@ -421,7 +421,7 @@ const api = {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(wc), { properties: ['openDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   },
-  reveal: (_wc, p) => shell.showItemInFolder(p),
+  reveal: (_wc, p) => (installed() && settings.data.replaceFinder ? mac.openInFinder(path.dirname(p)) : shell.showItemInFolder(p)),      // or it would come back here
   terminal: (_wc, dir) => mac.openTerminal(dir),
   quickLook: (wc, p) => { if (mac.isMac) BrowserWindow.fromWebContents(wc).previewFile(p); },
   share: (wc, paths) => { if (mac.isMac) new ShareMenu({ filePaths: paths }).popup({ window: BrowserWindow.fromWebContents(wc) }); },
@@ -501,7 +501,7 @@ async function takeOver() {
   if (!settings.data.replaceFinder || !installed()) return;
   const now = await mac.folderApps(os.homedir());
   if (!settings.data.startsWithMac) await replaceFinder(true);
-  else if (now.opens !== ID || now.shows !== ID) await mac.setFolderApp(ID);
+  else if ((mac.foldersToo() && now.opens !== ID) || now.shows !== ID) await mac.setFolderApp(ID);
 }
 
 /* ---------- app lifecycle ---------- */

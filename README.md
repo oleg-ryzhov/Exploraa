@@ -4,7 +4,7 @@
 
 ![A folder in Exploraá](docs/images/details.png)
 
-Exploraá takes over from Finder for everyday work with files. The layout, the menus and the keyboard shortcuts are the ones you know from Windows, and a few things that are annoying in Finder or in Explorer itself are fixed.
+Exploraá takes over from Finder for everyday work with files. Once it is in the Applications folder, “Show in Finder” in other apps leads to Exploraá, and it starts with the Mac. Up to macOS 15, folders opened from other apps open in it too. The layout, the menus and the keyboard shortcuts are the ones you know from Windows, and a few things that are annoying in Finder or in Explorer itself are fixed.
 
 **[Read the user guide](docs/USER_GUIDE.md)**
 

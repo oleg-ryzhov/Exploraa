@@ -32,7 +32,15 @@
 2. macOS asks for permission the first time you open Desktop, Documents, Downloads or an external disk. Click **Allow**.
 3. Recommended: turn on **Full Disk Access**. Without it, macOS hides the contents of the Trash from every app except Finder, so the Trash page stays empty and undoing a deletion may not work. Open **··· › Settings › Permissions › Open System Settings**, and turn on Exploraá in the list. Then quit Exploraá and open it again. The Home page reminds you while this permission is missing. If you'd rather not turn it on, close the reminder and it stays away.
 
-To have it always at hand, right-click its icon in the Dock and choose **Options › Keep in Dock**. You can also open a window from any app with `Ctrl+Alt+E` once you turn that on in [Settings](#settings).
+From then on, Exploraá takes over from Finder by itself. There is nothing to set up, and it shows all your files where they already are:
+
+- Folders you open from other apps open in Exploraá. From macOS 26 on, macOS keeps this for Finder.
+- **Show in Finder** in other apps opens Exploraá, with the file selected. Apps that were already running may need to be started again first.
+- Exploraá starts with the Mac and waits in the Dock.
+
+To undo this, turn off **Use Exploraá instead of Finder** in [Settings](#settings). Some things always stay with Finder: see [Problems and answers](#problems-and-answers).
+
+You can also open a window from any app with `Ctrl+Alt+E` once you turn that on in [Settings](#settings).
 
 > On a Mac keyboard, `Alt` is the `Option` key. `Command` works in place of `Ctrl` for nearly every shortcut, so use whichever your fingers prefer. The [exceptions](#keys-that-macos-uses-itself) are listed below.
 
@@ -343,7 +351,9 @@ macOS takes some keys before any app sees them. Either use the other key given h
 
 **Ctrl+click opens nothing.** That is the Windows behaviour. Use a right-click or a two-finger click, or change **Ctrl and click** in Settings.
 
-**How do I make it the default instead of Finder?** macOS doesn't let another app replace Finder for the desktop or for “Show in Finder” in other apps. Finder keeps running next to Exploraá.
+**Does it replace Finder completely?** As far as macOS allows. The desktop itself and the Finder icon in the Dock belong to Finder, so a folder you open from the desktop still opens there. In Exploraá, choose **Desktop** in the sidebar instead. The windows for opening and saving in other apps are part of macOS.
+
+**How do I go back to Finder?** Turn off **Use Exploraá instead of Finder** in Settings. If you delete the app without doing so, macOS returns to Finder by itself.
 
 **A video or song has no sound.** Click the loudspeaker below it. The volume is kept from one file to the next.
 

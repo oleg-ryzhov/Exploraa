@@ -11,7 +11,7 @@
     "test": "node --test \"test/unit/*.test.js\"",
     "test:app": "node --test --test-concurrency=1 \"test/app/*.test.js\"",
     "test:mac": "node --test \"test/mac/mac.test.js\"",
-    "test:install": "node --test \"test/mac/install.test.js\"",
+    "test:install": "node --test --test-concurrency=1 \"test/mac/install.test.js\" \"test/mac/finder.test.js\"",
     "icons": "node scripts/icons.mjs",
     "package": "node scripts/package.mjs"
   },
