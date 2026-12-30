@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { _electron } from 'playwright-core';
+import { chromium } from 'playwright-core';
 import * as mac from '../../src/main/mac.js';
 
 const ID = 'io.github.oleg-ryzhov.exploraa', APPS = '/Applications';
@@ -18,42 +18,47 @@ test('takes over from Finder', { skip: !(process.platform === 'darwin' && proces
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'exploraa-folder-'))), file = path.join(folder, 'tést.txt');
   fs.writeFileSync(file, 'x');
   const foldersToo = parseInt(execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }), 10) < 26;
-  const app = await _electron.launch({
-    executablePath: path.join(APPS, name, 'Contents/MacOS/Exploraa'), args: [],
-    env: { ...process.env, EXPLORAA_TEST: 'replace', EXPLORAA_DATA: fs.mkdtempSync(path.join(os.tmpdir(), 'exploraa-replace-')) },
-  });
-  t.after(async () => { await mac.setFolderApp(mac.FINDER).catch(() => {}); await app.close(); });
-  const page = await app.firstWindow();
+  // Opened as a person would, so that macOS knows it is running. The windows are reached over the debugging port.
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'exploraa-replace-')), port = 9337;
+  const quit = () => { try { execFileSync('/usr/bin/pkill', ['-x', 'Exploraa']); } catch { /* not running */ } };
+  quit(); await new Promise((r) => setTimeout(r, 1500));      // the one from the other test
+  execFileSync('/usr/bin/open', ['--env', 'EXPLORAA_TEST=replace', '--env', `EXPLORAA_DATA=${data}`, path.join(APPS, name), '--args', `--remote-debugging-port=${port}`]);
+  t.after(async () => { quit(); await mac.setFolderApp(mac.FINDER).catch(() => {}); });
+  await until(() => fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.ok, () => false), 'the app');
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`), windows = () => browser.contexts().flatMap((c) => c.pages());
+  const page = await until(() => windows()[0], 'a window');
   await page.waitForFunction(() => window.app?.tab?.loaded || window.app?.page);
   const now = () => mac.folderApps(folder);
+  const startsWithMac = () => { try { return JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).startsWithMac; } catch { return undefined; } };
   const showing = (loc, selected = '') => until(async () => {
-    for (const w of app.windows()) if (await w.evaluate(([l, s]) => window.app?.tab?.loc === l && window.app.tab.loaded && (!s || window.app.selection().some((e) => e.path === s)), [loc, selected]).catch(() => false)) return w;
+    for (const w of windows()) if (w !== page && await w.evaluate(([l, s]) => window.app?.tab?.loc === l && window.app.tab.loaded && (!s || window.app.selection().some((e) => e.path.normalize() === s.normalize())), [loc, selected]).catch(() => false)) return w;
     return null;
   }, `a window with ${loc}`);
+  const close = (w) => w.evaluate(() => { window.app.run('closeWindow'); });
 
   await t.test('without being asked', async () => {
     await until(async () => { const n = await now(); return n.shows === ID && (!foldersToo || n.opens === ID); }, 'the change');
-    await until(() => app.evaluate(({ app: a }) => a.getLoginItemSettings().openAtLogin), 'the start with the Mac');
+    await until(() => startsWithMac() === true, 'the start with the Mac');
   });
   await t.test('“Show in Finder” of another app opens the folder here, with the file selected', async () => {
     execFileSync('/usr/bin/open', ['-R', file]);
-    await (await showing(folder, file)).close();
+    await close(await showing(folder, file));
   });
   await t.test('a folder opened by another app opens here', { skip: !foldersToo && 'macOS 26 keeps folders for Finder' }, async () => {
     execFileSync('/usr/bin/open', [folder]);
-    await (await showing(folder)).close();
+    await close(await showing(folder));
   });
   await t.test('its own “Show in Finder” still leads to Finder', async () => {
-    const windows = app.windows().length;
+    const before = windows().length;
     await page.evaluate(async (f) => { await window.app.go(f.slice(0, f.lastIndexOf('/'))); }, file);
     await page.waitForFunction((d) => window.app.tab.loc === d && window.app.tab.loaded, folder);
     await page.evaluate((f) => { window.app.view.select([f]); window.app.run('reveal'); }, file);
     await new Promise((r) => setTimeout(r, 3000));
-    assert.equal(app.windows().length, windows);
+    assert.equal(windows().length, before);
   });
   await t.test('and gives it all back when it is switched off', async () => {
     assert.equal(await page.evaluate(() => window.app.set({ replaceFinder: false })), true);
     assert.deepEqual(await now(), { opens: mac.FINDER, shows: mac.FINDER });
-    assert.equal(await app.evaluate(({ app: a }) => a.getLoginItemSettings().openAtLogin), false);
+    await until(() => startsWithMac() === false, 'the end of the start with the Mac');
   });
 });

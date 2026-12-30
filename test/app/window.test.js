@@ -236,6 +236,14 @@ test('settings and places in the menu bar work from a viewer and without a file 
   await pick('Gallery'); await fresh.waitForFunction(() => window.app.tab.loc === 'gallery:');
 });
 
+test('files and folders that other apps hand over open in a window of their own', async (t) => {
+  const { app, at } = await start(t);
+  const hand = async (p) => { const opened = app.waitForEvent('window'); await app.evaluate(({ app: a }, x) => { a.emit('open-file', { preventDefault() {} }, x); }, p); return opened; };
+  let w = await hand(at('Docs/b.txt'));
+  await w.waitForFunction((p) => window.app?.tab?.loc === p && window.app.selection()[0]?.name === 'b.txt', at('Docs'));
+  w = await hand(at('Photos')); await w.waitForFunction((p) => window.app?.tab?.loc === p && window.app.tab.loaded, at('Photos'));
+});
+
 test('tabs come back after a restart', async (t) => {
   const { page } = await start(t, { restoreTabs: true, session: [{ loc: 'mac:', active: true }, { loc: 'home:' }] });
   assert.equal(await page.evaluate(() => window.app.tabs.length), 2);
