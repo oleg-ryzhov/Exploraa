@@ -19,6 +19,8 @@ export const DEFAULTS = {
   globalShortcut: false,
   photoViewer: true,          // open pictures, videos and music in Exploraá's own viewer
   tips: true,                 // the “Getting started” card, until it is closed
+  replaceFinder: true,        // open folders for other apps, and start with the Mac
+  startsWithMac: false,       // whether the line above was carried out for the start, so that it can be undone in System Settings
   askToMove: true,            // offer to move to Applications when opened from somewhere else
   trashTip: true,             // the card about Full Disk Access, until it is closed
   showSidebar: true,

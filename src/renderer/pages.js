@@ -24,7 +24,8 @@ const button = (label, run) => h('button', { class: 'btn', onclick: run }, label
 const started = (app) => tip(app, 'tips', 'Getting started', h('ul', {},
   h('li', {}, h('b', {}, 'Click a file'), ' to see it in the pane on the right. Drag the edge of the pane to make it bigger.'),
   h('li', {}, h('b', {}, 'Double-click a picture, video or song'), ' to open it in a window of its own. The arrow keys ← → go to the next file.'),
-  h('li', {}, h('b', {}, 'Use the shortcuts you know'), ' from Windows, such as Ctrl+C, Ctrl+V and F2. Press F1 to see them all.')),
+  h('li', {}, h('b', {}, 'Use the shortcuts you know'), ' from Windows, such as Ctrl+C, Ctrl+V and F2. Press F1 to see them all.'),
+  app.replaces && h('li', {}, h('b', {}, 'Folders open here now'), ' instead of in Finder, also from other apps, and Exploraá starts with the Mac. You can change this in Settings.')),
 [button('Got it', () => app.set({ tips: false })), ' ', button('User guide', () => app.run('guide'))]);
 const trashHidden = (app) => tip(app, 'trashTip', 'One permission is missing', h('p', {}, 'macOS hides the Trash from Exploraá, so the Trash page stays empty and Ctrl+Z may not bring back a deleted file. Turn on Exploraá under Full Disk Access, then open the app again.'),
   [button('Open System Settings', () => api.privacySettings())]);

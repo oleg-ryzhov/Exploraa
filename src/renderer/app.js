@@ -23,7 +23,7 @@ let nextTab = 1;
 class App {
   async start() {
     const boot = await api.boot();
-    Object.assign(this, { settings: boot.settings, folders: boot.folders, isMac: boot.isMac, version: boot.version, history: boot.history });
+    Object.assign(this, { settings: boot.settings, folders: boot.folders, isMac: boot.isMac, replaces: boot.replaces, version: boot.version, history: boot.history });
     this.knownByPath = Object.fromEntries(Object.entries(boot.folders).map(([id, p]) => [p, id]));
     this.clip = { mode: boot.clip.mode, set: new Set(boot.clip.files) };
     this.tabs = []; this.closed = [];
@@ -55,6 +55,7 @@ class App {
     for (const loc of first) this.tabs.push(this.makeTab(loc));
     this.activate(this.tabs[Math.max(0, old.findIndex((s) => s.active))] || this.tabs[0]);
     if (boot.select) this.locate(boot.select[0]);
+    if (boot.command) this.run(boot.command, true);
   }
 
   listen() {

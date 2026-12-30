@@ -58,6 +58,30 @@ export const appsFor = (file) => jxa(`
   for (let i = 0; i < all.count; i++) { const p = all.objectAtIndex(i).path.js; if (!out.includes(p)) out.push(p); }
   return out.slice(0, 15);`, file);
 
+/**
+ * Chooses the app that opens folders for other apps and answers their “Show in Finder”.
+ * Programs that are already running may ask the old one until they are started again.
+ */
+export async function setFolderApp(id) {
+  const status = await jxa(`
+    ObjC.import('CoreServices');
+    return Number($.LSSetDefaultRoleHandlerForContentType($('public.folder'), 0xFFFFFFFF, $(input)));`, id);
+  if (status) throw new Error(`macOS refused the change (${status}).`);
+  if (id === FINDER) await run('/usr/bin/defaults', ['delete', '-g', 'NSFileViewer']).catch(() => {});      // it may not be there
+  else await run('/usr/bin/defaults', ['write', '-g', 'NSFileViewer', '-string', id]);
+}
+export const FINDER = 'com.apple.finder';
+
+/** The app that opens this folder, and the one that shows files for other apps. */
+export async function folderApps(dir) {
+  const opens = await jxa(`
+    const url = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.fileURLWithPath(input));
+    const bundle = url.isNil() ? url : $.NSBundle.bundleWithURL(url);
+    return bundle.isNil() ? '' : bundle.bundleIdentifier.js;`, dir);
+  const shows = (await run('/usr/bin/defaults', ['read', '-g', 'NSFileViewer']).catch(() => FINDER)).trim();
+  return { opens: opens.toLowerCase(), shows: shows.toLowerCase() };
+}
+
 export const openWith = (app, files) => run('/usr/bin/open', ['-a', app, '--', ...files]);
 
 export async function openTerminal(dir) {

@@ -222,6 +222,20 @@ test('the user guide opens from the menu bar, also in a viewer and without a win
   assert.deepEqual(await page.evaluate(() => window.app.tab.loc), at('Photos'));
 });
 
+test('settings and places in the menu bar work from a viewer and without a file window', async (t) => {
+  const { app, page, go, at, item } = await start(t);
+  const pick = (label) => app.evaluate(({ Menu, BrowserWindow }, name) => {
+    const find = (m) => m.items.flatMap((i) => (i.submenu ? find(i.submenu) : [i]));
+    find(Menu.getApplicationMenu()).find((i) => i.label === name).click(undefined, BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('viewer')));
+  }, label);
+  await go(at('Photos')); let opened = app.waitForEvent('window'); await item('Photo 3.png').dblclick(); await (await opened).locator('#count').waitFor();
+  await pick('Settings…'); await page.getByRole('heading', { name: 'Appearance' }).waitFor(); await page.keyboard.press('Escape');
+  await page.close();
+  opened = app.waitForEvent('window'); await pick('Keyboard Shortcuts'); const fresh = await opened;
+  await fresh.getByText('Copy, cut, paste').waitFor(); await fresh.keyboard.press('Escape');
+  await pick('Gallery'); await fresh.waitForFunction(() => window.app.tab.loc === 'gallery:');
+});
+
 test('tabs come back after a restart', async (t) => {
   const { page } = await start(t, { restoreTabs: true, session: [{ loc: 'mac:', active: true }, { loc: 'home:' }] });
   assert.equal(await page.evaluate(() => window.app.tabs.length), 2);

@@ -61,7 +61,7 @@ function tellState(win) {
   for (const ev of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'resized']) win.on(ev, state);
 }
 
-function createWindow({ paths, select } = {}) {
+function createWindow({ paths, select, command } = {}) {
   const macButtons = settings.data.windowButtons === 'mac';
   const previous = [...explorers].at(-1);
   const size = beside(previous, onScreen(settings.data.window) || { width: 1180, height: 740 });
@@ -74,7 +74,7 @@ function createWindow({ paths, select } = {}) {
   if (mac.isMac) win.setWindowButtonVisibility(macButtons);
   secure(win);
   explorers.add(win);
-  win.openPaths = paths || null; win.openSelect = select || null;
+  win.openPaths = paths || null; win.openSelect = select || null; win.openCommand = command || null;
   win.isFirst = explorers.size === 1;
   win.once('ready-to-show', () => win.show());
   win.on('focus', () => { explorers.delete(win); explorers.add(win); win.webContents.send('focus'); });
@@ -277,11 +277,12 @@ const api = {
     }
     if (!settings.data.galleryFolders) settings.set({ galleryFolders: [folders.pictures].filter(Boolean) });
     return {
-      settings: settings.data, folders, isMac: mac.isMac, version: app.getVersion(), history: history.state(),
-      paths: win.openPaths, select: win.openSelect, restore: win.isFirst && !win.openPaths, clip: { mode: clip.mode, files: clip.files },
+      settings: settings.data, folders, isMac: mac.isMac, replaces: installed() && settings.data.replaceFinder, version: app.getVersion(), history: history.state(),
+      paths: win.openPaths, select: win.openSelect, command: win.openCommand, restore: win.isFirst && !win.openPaths, clip: { mode: clip.mode, files: clip.files },
     };
   },
-  setSettings: (_wc, patch) => {
+  setSettings: async (_wc, patch) => {
+    if ('replaceFinder' in patch) { try { await replaceFinder(patch.replaceFinder); } catch (e) { console.error(e.message); return false; } }
     settings.set(patch);
     if ('theme' in patch) nativeTheme.themeSource = settings.data.theme;
     if ('globalShortcut' in patch) return applyGlobalShortcut();
@@ -484,6 +485,25 @@ ipcMain.on('drag', async (e, files) => {
   if (!e.sender.isDestroyed()) e.sender.startDrag({ file: files[0], files, icon });
 });
 
+/* ---------- in place of Finder ---------- */
+
+const ID = 'io.github.oleg-ryzhov.exploraa';
+const installed = () => mac.isMac && app.isPackaged && app.isInApplicationsFolder() && ['replace', undefined].includes(process.env.EXPLORAA_TEST);
+
+async function replaceFinder(on) {
+  if (!installed()) throw new Error('Only an app in the Applications folder can take over from Finder');
+  await mac.setFolderApp(on ? ID : mac.FINDER);
+  app.setLoginItemSettings({ openAtLogin: on });
+  settings.set({ startsWithMac: on });
+}
+/** At each start: takes over, unless that is switched off or already the case. */
+async function takeOver() {
+  if (!settings.data.replaceFinder || !installed()) return;
+  const now = await mac.folderApps(os.homedir());
+  if (!settings.data.startsWithMac) await replaceFinder(true);
+  else if (now.opens !== ID || now.shows !== ID) await mac.setFolderApp(ID);
+}
+
 /* ---------- app lifecycle ---------- */
 
 /**
@@ -507,11 +527,20 @@ async function moveToApplications() {
   }
 }
 
+/** Runs a menu item. The viewer, or no window at all, can't show places and settings, so a file window does that. */
+function command(win, id) {
+  const file = [...explorers].at(-1);
+  if (explorers.has(win) || !/^(settings|shortcuts|newWindow|newTab|go:.*)$/.test(id)) win?.webContents.send('command', id);
+  else if (id === 'newWindow' || id === 'newTab') createWindow();
+  else if (!file) createWindow({ command: id });
+  else { if (file.isMinimized()) file.restore(); file.focus(); file.webContents.send('command', id); }
+}
+
 // Until the start is finished, these wait: a page can't be loaded before then.
 const pending = [];
 const openExternal = (p) => {
   if (!started) return pending.push(p);
-  describe(p).then((e) => createWindow({ paths: [e?.isDir ? p : path.dirname(p)] }));
+  describe(p).then((e) => createWindow(e?.isDir ? { paths: [p] } : { paths: [path.dirname(p)], select: [p] }));
 };
 app.on('open-file', (e, p) => { e.preventDefault(); openExternal(p); });
 app.on('second-instance', () => { if (started) createWindow(); });
@@ -535,8 +564,10 @@ app.whenReady().then(async () => {
   if (await moveToApplications()) return;
   clearPreviews();
   serve();
-  buildMenu((win, id) => win.webContents.send('command', id), () => createWindow(), api.guide);
+  buildMenu(command, api.guide);
   applyGlobalShortcut();
   started = true;
-  if (pending.length) pending.splice(0).forEach(openExternal); else createWindow();
+  if (pending.length) pending.splice(0).forEach(openExternal);
+  else if (!mac.isMac || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow();      // started with the Mac: it waits in the Dock
+  takeOver().catch((e) => console.error('Could not take over from Finder:', e.message));
 });
