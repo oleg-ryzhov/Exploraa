@@ -52,12 +52,13 @@ test('takes over from Finder', { skip: !(process.platform === 'darwin' && proces
     await close(await showing(folder));
   });
   await t.test('its own “Show in Finder” still leads to Finder', async () => {
-    const before = windows().length;
+    await until(() => windows().length === 1, 'the other windows to close');
     await page.evaluate(async (f) => { await window.app.go(f.slice(0, f.lastIndexOf('/'))); }, file);
     await page.waitForFunction((d) => window.app.tab.loc === d && window.app.tab.loaded, folder);
     await page.evaluate((f) => { window.app.view.select([f]); window.app.run('reveal'); }, file);
-    await new Promise((r) => setTimeout(r, 3000));
-    assert.equal(windows().length, before);
+    const inFinder = () => execFileSync('/usr/bin/osascript', ['-e', 'tell application "Finder" to get name of windows'], { encoding: 'utf8' });
+    await until(() => inFinder().includes(path.basename(folder)), 'the folder in Finder');
+    assert.equal(windows().length, 1);
   });
   await t.test('and gives it all back when it is switched off', async () => {
     assert.equal(await page.evaluate(() => window.app.set({ replaceFinder: false })), true);
