@@ -1,13 +1,15 @@
 A file manager for the Mac that works like Windows 11 File Explorer, with a preview pane you can make any size, and a viewer that opens pictures, videos and music and moves between them with the arrow keys.
 
-## New in 1.0.2
+## New in 1.0.3
 
-- The Home page explains the preview pane, the viewer and the shortcuts in three lines, until you close it.
-- It also tells you if macOS hides the Trash from the app, with a button that opens the right settings.
-- Opened straight from the download, the app offers to move itself to the Applications folder.
-- A film with several sound tracks plays the one it is marked to start with, not always the first.
-- The folders on the Home page stand side by side instead of in one long column.
-- **User guide** is in the **···** menu and in the Help menu.
+- In the viewer, the space bar no longer presses the button you clicked last. After a click on **Delete**, it could delete the next file too.
+- Pressing an arrow key right after deleting a file no longer mixes up the list of files.
+- Files dropped on the Trash from another app are never mistaken for files you dragged earlier.
+- One swipe on a trackpad moves one file, one tab or one view.
+- The Home page keeps its place when you come back to it.
+- Folded groups stay folded when you delete a file.
+- The user guide opens from the Help menu in every window.
+- The question about moving to Applications has a **Don’t ask again** box.
 
 To update, quit Exploraá, follow the steps below and choose **Replace**. Your settings stay. macOS may ask for the permissions again.
 
