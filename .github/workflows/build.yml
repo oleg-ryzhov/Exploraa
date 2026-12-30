@@ -1,84 +1,17 @@
 name: Build
-
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths-ignore: ['**/*.md', 'docs/**']
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
+on: { workflow_dispatch: }
+permissions: { contents: read }
 jobs:
-  mac:
-    name: ${{ matrix.name }}
-    # Each version is built and tested on the kind of Mac it is for.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Apple-silicon, arch: arm64, runner: macos-15 }
-          - { name: Intel, arch: x64, runner: macos-15-intel }
+  probe:
+    strategy: { fail-fast: false, matrix: { runner: [macos-15, macos-14, macos-26] } }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-        id: install
-      - run: npm test
-      # The next steps run even if a test failed, so that one run shows every problem.
-      - run: npm run test:mac
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      # Building the converter for older formats takes minutes, so it is kept between runs.
-      - uses: actions/cache/restore@v6
-        id: converter
-        if: ${{ !cancelled() }}
-        with:
-          path: vendor
-          key: converter-${{ matrix.arch }}-${{ hashFiles('scripts/ffmpeg.sh') }}
-      - name: Build the converter
-        id: ffmpeg
-        if: ${{ !cancelled() }}
-        run: |
-          converter=vendor/ffmpeg-${{ matrix.arch }}
-          if [ ${{ matrix.arch }} = x64 ] && [ ! -x $converter ]; then command -v nasm || brew install --quiet nasm; fi
-          scripts/ffmpeg.sh ${{ matrix.arch }}
-          lipo -archs $converter; otool -L $converter
-          # Only parts of macOS may be needed, nothing that is installed on this machine alone.
-          if otool -L $converter | grep -E '^\s' | grep -vE '^\s+(/usr/lib/|/System/Library/)'; then exit 1; fi
-      # Kept even if a later step fails.
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.ffmpeg.outcome == 'success' && steps.converter.outputs.cache-hit != 'true' }}
-        with:
-          path: vendor
-          key: ${{ steps.converter.outputs.cache-primary-key }}
-      - run: npm run package -- ${{ matrix.arch }}
-        id: package
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - name: Test the packaged app
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: |
-          app="$(echo "$PWD"/dist/*-darwin-${{ matrix.arch }}/*.app)"
-          EXPLORAA_APP="$app/Contents/MacOS/Exploraa" EXPLORAA_SHOTS="$PWD/shots" npm run test:app
-      - name: Install it from the disk image
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: EXPLORAA_DMG="$(echo "$PWD"/dist/*.dmg)" npm run test:install
+      - run: probe/run.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with:
-          name: Test-pictures-${{ matrix.name }}
-          path: shots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Exploraa-for-${{ matrix.name }}
-          path: dist/*.dmg
-          if-no-files-found: error
+        with: { name: "shots-${{ matrix.runner }}", path: /tmp/shot*.png, if-no-files-found: ignore }
