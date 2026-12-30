@@ -35,6 +35,23 @@ export async function describe(p) {
   };
 }
 
+/**
+ * Writes a path the way the disk does. Other apps and the keyboard may write é or й as one character or as two,
+ * and macOS finds the file either way, but in a list of files only the same spelling is the same file.
+ */
+export async function spelled(p) {
+  let out = '/';
+  for (const part of p.split('/').filter(Boolean)) {
+    let name = part;
+    if (/[^\x00-\x7f]/.test(part)) {
+      const names = await fs.readdir(out).catch(() => []);
+      if (!names.includes(part)) name = names.find((n) => n.normalize() === part.normalize()) ?? part;
+    }
+    out = path.join(out, name);
+  }
+  return out;
+}
+
 export async function listDir(dir, { hidden = false } = {}) {
   const names = await fs.readdir(dir);
   const wanted = hidden ? names.filter((n) => n !== '.DS_Store') : names.filter((n) => !isHidden(path.join(dir, n), n));

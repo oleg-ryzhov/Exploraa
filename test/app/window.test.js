@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { start, until, same } from './helper.js';
 
 test('the window', async (t) => {
@@ -242,6 +243,11 @@ test('files and folders that other apps hand over open in a window of their own'
   let w = await hand(at('Docs/b.txt'));
   await w.waitForFunction((p) => window.app?.tab?.loc === p && window.app.selection()[0]?.name === 'b.txt', at('Docs'));
   w = await hand(at('Photos')); await w.waitForFunction((p) => window.app?.tab?.loc === p && window.app.tab.loaded, at('Photos'));
+  // macOS hands over é and й as two characters, though the disk has one.
+  const file = at('Café'.normalize('NFC'), 'Мой файл.txt'.normalize('NFC')); fs.mkdirSync(path.dirname(file)); fs.writeFileSync(file, 'x');
+  const found = (p) => p.waitForFunction((f) => window.app?.selection()[0]?.path === f, file);
+  w = await hand(file.normalize('NFD')); await found(w);
+  await w.evaluate((p) => { window.app.go('home:'); return window.app.navBar.accept(p); }, file.normalize('NFD')); await found(w);
 });
 
 test('tabs come back after a restart', async (t) => {

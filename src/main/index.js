@@ -7,7 +7,7 @@ import { Settings } from './settings.js';
 import { buildMenu } from './menu.js';
 import { converting, probe, stopConverting } from './convert.js';
 import { clearPreviews, registerScheme, serve } from './media.js';
-import { describe, listDir, listFolders, mapLimit, measure, search, walk } from './listing.js';
+import { describe, listDir, listFolders, mapLimit, measure, search, spelled, walk } from './listing.js';
 import { Cancelled, explain, Job, renameItem, renameMany } from './operations.js';
 import { freeName, lstatOrNull, nameProblem } from './names.js';
 import { History } from './history.js';
@@ -300,7 +300,7 @@ const api = {
     if (p.startsWith('file://')) { try { p = decodeURIComponent(new URL(p).pathname); } catch { /* keep as typed */ } }
     if (p === '~' || p.startsWith('~/')) p = path.join(os.homedir(), p.slice(1));
     p = path.resolve(base?.startsWith('/') ? base : os.homedir(), p);
-    return describe(p.length > 1 ? p.replace(/\/+$/, '') : p);
+    return describe(await spelled(p));
   },
   drives: () => mac.listDrives(),
   watch: (wc, dirs) => setWatch(wc, dirs),
@@ -540,7 +540,7 @@ function command(win, id) {
 const pending = [];
 const openExternal = (p) => {
   if (!started) return pending.push(p);
-  describe(p).then((e) => createWindow(e?.isDir ? { paths: [p] } : { paths: [path.dirname(p)], select: [p] }));
+  spelled(p).then(describe).then((e) => createWindow(e?.isDir ? { paths: [e.path] } : { paths: [path.dirname(e?.path || p)], select: e && [e.path] }));
 };
 app.on('open-file', (e, p) => { e.preventDefault(); openExternal(p); });
 app.on('second-instance', () => { if (started) createWindow(); });
