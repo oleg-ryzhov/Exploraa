@@ -251,6 +251,7 @@ Open them with `Ctrl+,` or from the **···** menu.
 | Open items with a single click | Instead of a double-click |
 | Open photos, videos and music in Exploraá | Turn off to use your default apps |
 | Open a window from any app | `Ctrl+Alt+E` works everywhere, like `Win+E` |
+| Use Exploraá instead of Finder | Opens folders and **Show in Finder** from other apps here, and starts Exploraá with the Mac. On by default |
 | Show hidden items | Also `Ctrl+Shift+.` |
 | Show file name extensions | On by default |
 | Keep folders above files | On by default |
