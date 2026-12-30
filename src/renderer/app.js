@@ -579,10 +579,12 @@ class App {
   }
   /** What to select once these are gone, so deleting one after another needs no mouse. */
   neighbour(paths) {
-    const gone = new Set(paths), { items } = this.tab;
+    const gone = new Set(paths), { items, groups, shut } = this.tab;
     const last = items.findLastIndex((e) => gone.has(e.path));
     if (last < 0) return null;
-    return (items.slice(last + 1).find((e) => !gone.has(e.path)) || items.slice(0, last).findLast((e) => !gone.has(e.path)))?.path;
+    const seen = groups && shut.size ? new Set(groups.filter((g) => !shut.has(g.label)).flatMap((g) => items.slice(g.start, g.start + g.count))) : null;      // not in a folded group
+    const good = (e) => !gone.has(e.path) && (!seen || seen.has(e));
+    return (items.slice(last + 1).find(good) || items.slice(0, last).findLast(good))?.path;
   }
   async emptyTrash() {
     const { entries } = await api.listTrash();

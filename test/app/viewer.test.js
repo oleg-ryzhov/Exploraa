@@ -218,6 +218,27 @@ test('the viewer', { timeout: 240000 }, async (t) => {
     await close(v);
   });
 
+  await t.test('the space bar does not press the Delete button again, and an arrow key may follow at once', async () => {
+    const own = x.at('Own'), left = () => fs.readdirSync(own).sort(), numbers = [1, 2, 3, 4, 5, 6];
+    fs.mkdirSync(own); for (const n of numbers) fs.copyFileSync(x.at('Photos', `Photo ${n}.png`), path.join(own, `${n}.png`));
+    await go(own); const v = await open(() => item('1.png').dblclick()), title = () => v.evaluate(() => document.title);
+    await v.getByRole('button', { name: 'Delete' }).click(); await until(title, same('2.png'));
+    await v.keyboard.press('Space'); await until(title, same('3.png'));
+    assert.deepEqual(left(), ['2.png', '3.png', '4.png', '5.png', '6.png']);
+    // The Trash takes its time, and the arrow key doesn't wait for it.
+    await app.evaluate(({ shell }) => { const real = shell.trashItem; shell.trashItem = async (p) => { await new Promise((r) => setTimeout(r, 400)); return real.call(shell, p); }; });
+    await v.keyboard.press('Delete'); await v.keyboard.press('ArrowRight'); await until(title, same('4.png'));
+    await until(() => v.locator('#count').innerText(), (s) => s.includes('3.png'));
+    assert.deepEqual(await v.locator('#strip button').evaluateAll((b) => b.map((e) => e.title)), ['2.png', '4.png', '5.png', '6.png']);
+    await until(() => count(v), same('2 of 4'), 'the message to give way to the count');
+    await v.keyboard.press('ArrowLeft'); await until(title, same('2.png'));
+    await v.keyboard.press('Control+z'); await until(title, same('3.png')); await until(() => count(v), same('2 of 5'));
+    // An earlier message doesn't cut a later one short.
+    await v.keyboard.press('Control+c'); await until(() => count(v), same('Copied')); await new Promise((r) => setTimeout(r, 1800));
+    await v.keyboard.press('Control+c'); await new Promise((r) => setTimeout(r, 1400)); assert.equal(await count(v), 'Copied');
+    await close(v); await go(dir);
+  });
+
   assert.deepEqual(x.errors, []);
 });
 

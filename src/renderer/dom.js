@@ -44,6 +44,32 @@ export const basename = (p) => p.slice(p.lastIndexOf('/') + 1) || p;
 export const keyOf = (e) => (/^Key[A-Z]$/.test(e.code) && !/^[a-z]$/i.test(e.key) ? (e.shiftKey ? e.code[3] : e.code[3].toLowerCase()) : e.key);
 export const isPath = (loc) => loc.startsWith('/');
 
+/**
+ * Turns the movement of a wheel or trackpad into single steps: the result is -1, 0 or 1.
+ * After a swipe macOS keeps sending movement that fades away. It belongs to the same swipe, so after
+ * a step nothing counts until there is a pause, a new push, or steady movement for `again` ms.
+ */
+export function stepper(need, again) {
+  let sum = 0, at = -Infinity, stepped = 0, way = 0, peak = 0, low = Infinity;      // way: where the last step went, 0 once it is over
+  return (delta, now) => {
+    if (now - at > 150) way = sum = 0;
+    at = now;
+    if (!delta) return 0;
+    const size = Math.abs(delta);
+    if (way) {
+      peak = Math.max(peak, size);
+      if (size < peak / 2) low = Math.min(low, size);
+      const back = Math.sign(delta) !== way && size > 3, push = size > low * 2 + 8, steady = now - stepped > again && size > peak * 0.7;
+      if (!back && !push && !steady) return 0;
+      way = sum = 0;
+    }
+    sum += delta;
+    if (Math.abs(sum) < need) return 0;
+    way = Math.sign(sum); sum = 0; stepped = now; peak = size; low = Infinity;
+    return way;
+  };
+}
+
 /** Lets a divider be dragged. `apply` gets the distance moved; double-click resets. */
 export function splitter(el, { start, move, end, reset }) {
   el.addEventListener('pointerdown', (e) => {

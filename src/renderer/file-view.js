@@ -1,6 +1,6 @@
 // The file list: every layout (icons, list, details, tiles, content), drawn
 // virtually so folders with tens of thousands of items stay quick.
-import { clamp, debounce, dirname, fileURL, h, icon, isPath } from './dom.js';
+import { clamp, debounce, dirname, fileURL, h, icon, isPath, stepper } from './dom.js';
 import { fmtDate, fmtSize } from './format.js';
 import { iconFor } from './file-icons.js';
 import { kindOf, splitName, typeName, WEB_IMAGES } from '../shared/types.js';
@@ -299,7 +299,7 @@ export class FileView {
   reveal(p) {
     const i = this.index.get(p);
     if (i === undefined) return;
-    if (this.shut.size && (this.x[i] < 0 || this.y[i] < 0)) { this.shut.clear(); this.layout(); }
+    if (this.shut.size && (this.x[i] < 0 || this.y[i] < 0)) { this.shut.delete(this.tab.groups.find((g) => i >= g.start && i < g.start + g.count).label); this.layout(); }
     const { el } = this;
     const top = this.headHeight;
     if (this.y[i] < el.scrollTop) el.scrollTop = this.y[i] - 4;
@@ -367,6 +367,7 @@ export class FileView {
   pointer() {
     const { el, app } = this;
     const itemAt = (e) => e.target.closest?.('.item');
+    const zoom = stepper(40, 250);
     let suppressMenu = false;
     el.addEventListener('mousedown', (e) => {
       if (e.target.closest('.rename')) return;
@@ -426,12 +427,11 @@ export class FileView {
         return;
       }
       e.preventDefault();
-      this.zoom = (this.zoom || 0) + e.deltaY;
-      if (Math.abs(this.zoom) < 40) return;
+      const by = zoom(e.deltaY, e.timeStamp);
+      if (!by) return;
       const order = ['content', 'tiles', 'details', 'list', 's', 'm', 'l', 'xl'];
       const i = order.indexOf(this.mode);
-      const next = order[clamp(i + (this.zoom < 0 ? 1 : -1), 0, order.length - 1)];
-      this.zoom = 0;
+      const next = order[clamp(i - by, 0, order.length - 1)];
       if (next !== this.mode) app.setView({ mode: next });
     }, { passive: false });
     el.addEventListener('dragstart', (e) => {

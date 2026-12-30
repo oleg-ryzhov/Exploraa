@@ -1,7 +1,7 @@
 import { app, Menu } from 'electron';
 
 /** The macOS menu bar. Items send the same command ids the toolbar uses. */
-export function buildMenu(send, openWindow) {
+export function buildMenu(send, openWindow, openGuide) {
   const c = (label, id, accelerator) => ({ label, accelerator, click: (_i, win) => (win ? send(win, id) : id === 'newWindow' && openWindow()) });
   const sep = { type: 'separator' };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -31,6 +31,6 @@ export function buildMenu(send, openWindow) {
       c('Home', 'go:home:'), c('Gallery', 'go:gallery:'), c('This Mac', 'go:mac:'), c('Trash', 'go:trash:'), sep, c('Go to Folder…', 'address', 'CmdOrCtrl+L'),
     ] },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [c('User Guide', 'guide'), c('Keyboard Shortcuts', 'shortcuts', 'F1')] },
+    { role: 'help', submenu: [{ label: 'User Guide', click: () => openGuide() }, c('Keyboard Shortcuts', 'shortcuts', 'F1')] },
   ]));
 }

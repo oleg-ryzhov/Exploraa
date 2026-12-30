@@ -335,7 +335,7 @@ macOS takes some keys before any app sees them. Either use the other key given h
 
 **The Trash is empty, though it shouldn't be.** Turn on Full Disk Access, as described under [First start](#first-start), and restart the app.
 
-**Exploraá offers to move to Applications.** It was opened from the download instead of from the Applications folder. Let it move: otherwise macOS may keep asking for permissions, and the app is gone once you eject the disk image.
+**Exploraá offers to move to Applications.** It was opened from the download instead of from the Applications folder. Let it move: otherwise macOS may keep asking for permissions, and the app is gone once you eject the disk image. If you keep it somewhere else on purpose, tick **Don’t ask again** and click **Not now**.
 
 **A folder says I don't have access.** Allow it in **System Settings › Privacy & Security › Files and Folders**, or turn on Full Disk Access.
 

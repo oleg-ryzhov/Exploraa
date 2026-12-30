@@ -29,20 +29,27 @@ const started = (app) => tip(app, 'tips', 'Getting started', h('ul', {},
 const trashHidden = (app) => tip(app, 'trashTip', 'One permission is missing', h('p', {}, 'macOS hides the Trash from Exploraá, so the Trash page stays empty and Ctrl+Z may not bring back a deleted file. Turn on Exploraá under Full Disk Access, then open the app again.'),
   [button('Open System Settings', () => api.privacySettings())]);
 
+// What the last look found, so that the page has its full height at once and nothing moves when it is drawn again.
+let denied = false;
+const known = new Map();
+
 export function homePage(app) {
   const recent = h('div'), tips = h('div', { class: 'tips' }, app.settings.tips ? started(app) : null);
-  if (app.settings.trashTip) api.trashDenied().then((yes) => { if (yes) tips.prepend(trashHidden(app)); }, () => {});
+  if (app.settings.trashTip) {
+    const advice = trashHidden(app);
+    if (denied) tips.prepend(advice);
+    api.trashDenied().then((yes) => { denied = yes; if (yes) tips.prepend(advice); else advice.remove(); }, () => {});
+  }
   const el = h('div', { class: 'page', tabindex: '-1' }, tips,
     h('h3', {}, 'Quick access'), h('div', { class: 'cards' }, (app.settings.pinned || []).map((p) => card(app, p, app.pretty(dirname(p))))),
     h('h3', {}, 'Recent'), recent);
   const { recents } = app.settings;
   const none = () => recent.replaceChildren(h('p', { class: 'note' }, 'Files you open in Exploraá show up here.'));
-  if (!recents.length) none();
-  else api.describeAll(recents.slice(0, 30).map((r) => r.path)).then((found) => {
-    if (!found.length) return none();
-    const at = new Map(recents.map((r) => [r.path, r.at]));
-    recent.replaceChildren(...found.map((e) => row(app, e, at.get(e.path))));
-  }, none);
+  const at = new Map(recents.slice(0, 30).map((r) => [r.path, r.at])), paths = [...at.keys()];
+  const fill = (found) => (found.length ? recent.replaceChildren(...found.map((e) => row(app, e, at.get(e.path)))) : none());
+  const before = paths.map((p) => known.get(p)).filter(Boolean);
+  if (before.length || !paths.length) fill(before);
+  if (paths.length) api.describeAll(paths).then((found) => { known.clear(); for (const e of found) known.set(e.path, e); fill(found); }, none);
   return el;
 }
 

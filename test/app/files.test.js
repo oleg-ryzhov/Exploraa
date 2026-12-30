@@ -87,6 +87,32 @@ test('working with files', async (t) => {
     await until(names, same(['other.txt']));
     await dragged(at('From', name)); await drop(at('From', name));
     await until(() => fs.existsSync(at('Drop', name)) && !fs.existsSync(at('From', name)), Boolean, 'the file to move');
+
+    // On the Trash and on the sidebar the same holds: only what was dropped counts.
+    const onto = async (place, data) => {
+      const b = await page.locator(place).boundingBox();
+      for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: b.x + b.width / 2, y: b.y + b.height - 6, data: { items: [], files: [], dragOperationsMask: 1, ...data } });
+      await new Promise((r) => setTimeout(r, 400));
+    };
+    const bin = '#sidebar [data-loc="trash:"]', pins = await page.evaluate(() => window.app.settings.pinned.length);
+    await dragged(at('Drop', name)); await onto(bin, { files: [at('From/other.txt')] });
+    assert.ok(fs.existsSync(at('Drop', name)) && fs.existsSync(at('From/other.txt')));
+    await dragged(at('Drop')); await onto('#sidebar', { files: [at('From')] });
+    assert.equal(await page.evaluate(() => window.app.settings.pinned.length), pins);
+    await dragged(at('Docs/a.txt')); await onto('#content', { items: [{ mimeType: 'text/plain', data: 'words' }] });
+    assert.ok(fs.existsSync(at('Docs/a.txt')) && !fs.existsSync(at('Drop/a.txt')));
+
+    // The label doesn't take a file from another app for the one dragged before.
+    const b = await page.locator('#content').boundingBox(), spot = { x: b.x + 200, y: b.y + b.height - 30, data: { items: [], files: [at('From/other.txt')], dragOperationsMask: 1 } };
+    await dragged(at('Docs/a.txt')); await page.evaluate(() => dispatchEvent(new Event('blur')));
+    for (const type of ['dragEnter', 'dragOver']) await cdp.send('Input.dispatchDragEvent', { type, ...spot });
+    assert.match(await page.locator('.drag-hint').innerText(), /^\+ Copy/);
+    await cdp.send('Input.dispatchDragEvent', { type: 'dragCancel', ...spot });
+
+    // Its own file still goes to the Trash, even if the window lost the focus on the way.
+    await dragged(at('Drop', name)); await page.evaluate(() => dispatchEvent(new Event('blur')));
+    await onto(bin, { files: [at('Drop', name)] });
+    await until(() => !fs.existsSync(at('Drop', name)), Boolean, 'the file to go to the Trash');
     await go(at('Docs'));
   });
 

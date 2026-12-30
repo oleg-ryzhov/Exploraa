@@ -1,5 +1,5 @@
 // The frame around the files: tabs and window buttons, the address row, and the status bar.
-import { api, clamp, debounce, dirname, h, icon, isPath } from './dom.js';
+import { api, clamp, debounce, dirname, h, icon, isPath, stepper } from './dom.js';
 import { fmtBytes, fmtCount, fmtSize } from './format.js';
 import { closeMenus, showMenu, toast } from './popup.js';
 import { folderIcon } from './file-icons.js';
@@ -14,7 +14,8 @@ export class TitleBar {
     this.nodes = new Map();
     this.add = h('button', { id: 'newtab', title: 'New tab (Ctrl+T)', 'aria-label': 'New tab', onclick: () => app.run('newTab') }, icon('add', 16));
     this.tabs.append(this.add);
-    this.tabs.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > 20 && app.tabs.length > 1) app.stepTab(Math.sign(e.deltaY)); }, { passive: true });
+    const turn = stepper(30, 250);
+    this.tabs.addEventListener('wheel', (e) => { const by = turn(e.deltaY, e.timeStamp); if (by && app.tabs.length > 1) app.stepTab(by); }, { passive: true });
     this.maximized = false;
     this.drawButtons();
   }

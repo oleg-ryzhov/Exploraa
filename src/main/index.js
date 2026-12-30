@@ -25,7 +25,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 const PRELOAD = path.join(import.meta.dirname, 'preload.cjs');
 const APP = 'exploraa://app/renderer/';
 const GUIDE = 'https://github.com/oleg-ryzhov/Exploraa/blob/main/docs/USER_GUIDE.md';
-let settings, trash;
+let settings, trash, started = false;      // started: windows can load their pages now
 const explorers = new Set();     // file windows, most recently focused last
 const watchers = new Map();      // webContents id → Map(dir → FSWatcher)
 const jobs = new Map();
@@ -491,14 +491,15 @@ ipcMain.on('drag', async (e, files) => {
  * image is ejected. Returns true if it moved: it then starts again from Applications by itself.
  */
 async function moveToApplications() {
-  if (!mac.isMac || !app.isPackaged || app.isInApplicationsFolder() || !/^\/Volumes\/|\/AppTranslocation\/|\/Downloads\//.test(process.execPath)) return false;
+  if (!settings.data.askToMove || !mac.isMac || !app.isPackaged || app.isInApplicationsFolder() || !/^\/Volumes\/|\/AppTranslocation\/|\/Downloads\//.test(process.execPath)) return false;
   if (process.env.EXPLORAA_TEST !== 'move') {
     if (process.env.EXPLORAA_TEST) return false;
-    const { response } = await dialog.showMessageBox({
+    const { response, checkboxChecked } = await dialog.showMessageBox({
       type: 'question', message: 'Move Exploraá to the Applications folder?', buttons: ['Move to Applications', 'Not now'], defaultId: 0, cancelId: 1,
       detail: 'It is running from the download. In Applications it is easy to find, and macOS remembers what you allow it to do.',
+      checkboxLabel: 'Don’t ask again',
     });
-    if (response) return false;
+    if (response) { if (checkboxChecked) settings.set({ askToMove: false }); return false; }
   }
   try { return app.moveToApplicationsFolder(); } catch (e) {
     dialog.showMessageBoxSync({ type: 'info', message: 'Exploraá couldn’t be moved', detail: `Quit it and drag it to Applications yourself.\n\n${e.message}` });
@@ -506,14 +507,15 @@ async function moveToApplications() {
   }
 }
 
+// Until the start is finished, these wait: a page can't be loaded before then.
 const pending = [];
 const openExternal = (p) => {
-  if (!app.isReady() || !settings) return pending.push(p);
+  if (!started) return pending.push(p);
   describe(p).then((e) => createWindow({ paths: [e?.isDir ? p : path.dirname(p)] }));
 };
 app.on('open-file', (e, p) => { e.preventDefault(); openExternal(p); });
-app.on('second-instance', () => createWindow());
-app.on('activate', () => { if (!explorers.size) createWindow(); });
+app.on('second-instance', () => { if (started) createWindow(); });
+app.on('activate', () => { if (started && !explorers.size) createWindow(); });
 app.on('window-all-closed', () => { if (!mac.isMac) app.quit(); });
 app.on('before-quit', (e) => {
   if (jobs.size) {
@@ -533,7 +535,8 @@ app.whenReady().then(async () => {
   if (await moveToApplications()) return;
   clearPreviews();
   serve();
-  buildMenu((win, id) => win.webContents.send('command', id), () => createWindow());
+  buildMenu((win, id) => win.webContents.send('command', id), () => createWindow(), api.guide);
   applyGlobalShortcut();
+  started = true;
   if (pending.length) pending.splice(0).forEach(openExternal); else createWindow();
 });

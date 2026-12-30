@@ -24,7 +24,7 @@ export class Sidebar {
     this.el.addEventListener('dragleave', (e) => { if (!this.el.contains(e.relatedTarget)) dnd.hint(); });
     this.el.addEventListener('drop', async (e) => {
       if (e.defaultPrevented) return;
-      e.preventDefault(); dnd.hint();
+      e.preventDefault(); dnd.hint(); dnd.received(e);
       const found = (await api.describeAll([...dnd.dragging()])).filter((x) => x.isDir).map((x) => x.path);
       const fresh = found.filter((p) => !app.settings.pinned.includes(p));
       if (fresh.length) app.set({ pinned: [...app.settings.pinned, ...fresh] });

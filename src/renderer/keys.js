@@ -101,7 +101,7 @@ function cycle(app, by) {
   const stops = [
     { has: (el) => !!el.closest('#navbar'), go: () => app.navBar.edit() },
     ...(side.hidden ? [] : [{ has: (el) => side.contains(el), go: () => (side.querySelector('.node.on') || side.querySelector('.node')).focus() }]),
-    { has: (el) => !!el.closest('#content') || el === document.body, go: () => (app.page ? app.page.el.querySelector('button')?.focus() : app.view.el.focus()) },
+    { has: (el) => !!el.closest('#content') || el === document.body, go: () => (app.page ? (app.page.el.querySelector('.card, .recent') || app.page.el.querySelector('button'))?.focus() : app.view.el.focus()) },
   ];
   const at = stops.findIndex((s) => s.has(document.activeElement || document.body));
   stops[(at + by + stops.length) % stops.length].go();

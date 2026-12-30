@@ -3,10 +3,11 @@ import { basename, dirname, h } from './dom.js';
 import { fmtCount } from './format.js';
 
 let current = [];      // paths being dragged from this window
+let last = [];         // the same, until something is dropped or a button goes down
 export const dragging = () => current;
 
 export function begin(e, paths, native) {
-  current = paths;
+  current = last = paths;
   document.body.classList.add('dragging');
   if (native) {        // hands real files to macOS, so they can be dropped on any app
     e.preventDefault();
@@ -20,9 +21,14 @@ export function begin(e, paths, native) {
   e.dataTransfer.setDragImage(ghost, -12, 10);
   setTimeout(() => ghost.remove());
 }
-const finish = () => { current = []; document.body.classList.remove('dragging'); hint(); };
+const forget = () => { current = []; document.body.classList.remove('dragging'); hint(); };
+const finish = () => { forget(); last = []; };
 addEventListener('dragend', finish);
-addEventListener('mousedown', () => { if (current.length) finish(); }, true);
+// macOS doesn't tell when a drag of ours ended in another app. It must be over once the mouse moves here
+// with no button down, or that app takes over.
+addEventListener('mousemove', (e) => { if (current.length && !e.buttons) forget(); }, true);
+addEventListener('blur', forget);
+addEventListener('mousedown', finish, true);
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); finish(); });
 
@@ -46,13 +52,19 @@ export function accept(e, kind, dir, app) {
   hint(e, `${kind === 'copy' ? '+ Copy' : '→ Move'} to ${app.title(dir)}`);
 }
 
+/** On a drop, finds out if these are the files dragged from here or others from another app. Returns the paths of the latter. */
+export function received(e) {
+  const { files, types } = e.dataTransfer, outside = [...files].map((f) => window.exploraa.pathOf(f)).filter(Boolean);
+  // Accents may come back written differently (é as one character or two), so compare them in one form.
+  // If no path comes along at all, only words or a link dragged from somewhere are surely not ours.
+  const ours = new Set(last.map((p) => p.normalize()));
+  current = (outside.length ? outside.every((p) => ours.has(p.normalize())) : types.includes('application/x-exploraa') || !types.some((t) => t.startsWith('text/'))) ? last : [];
+  return outside;
+}
+
 export function drop(e, dir, app, background) {
   e.stopPropagation();
-  const outside = [...e.dataTransfer.files].map((f) => window.exploraa.pathOf(f)).filter(Boolean);
-  // macOS doesn't tell when a drag of ours ended elsewhere, so these may be other files from another app.
-  // Accents may come back written differently (é as one character or two), so compare them in one form.
-  const ours = new Set(current.map((p) => p.normalize()));
-  if (outside.length && !outside.every((p) => ours.has(p.normalize()))) current = [];
+  const outside = received(e);
   const kind = effect(e, dir, background);
   const paths = current.length ? current : outside;
   finish();
@@ -84,6 +96,7 @@ export function target(el, getDir, app, { hover } = {}) {
   el.addEventListener('drop', (e) => {
     clear(); e.preventDefault();
     const dir = getDir();
+    if (dir === 'trash:') received(e);
     if (dir === 'trash:' && current.length) { const paths = current; e.stopPropagation(); finish(); app.trash(paths); } else if (dir?.startsWith('/')) drop(e, dir, app);
   });
 }

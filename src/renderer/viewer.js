@@ -1,5 +1,5 @@
 // The viewer for pictures, videos and music. Opening one file brings the whole folder along.
-import { api, clamp, fileURL, h, icon, keyOf } from './dom.js';
+import { api, clamp, fileURL, h, icon, keyOf, stepper } from './dom.js';
 import { typeIcon } from './file-icons.js';
 import { player } from './player.js';
 import { WEB_IMAGES, kindOf } from '../shared/types.js';
@@ -33,15 +33,24 @@ drawWindowButtons(false);
 const previous = h('button', { id: 'previous', class: 'step', 'aria-label': 'Previous', onclick: () => step(-1) }, icon('chevron_left', 24));
 const next = h('button', { id: 'next', class: 'step', 'aria-label': 'Next', onclick: () => step(1) }, icon('chevron_right', 24));
 
+// A click leaves the focus where it was. Otherwise the space bar would press the same button again, such as Delete.
+addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+
 /* ---------- showing a file ---------- */
+
+/** What the window says about the place in the folder. */
+function drawPlace() {
+  $('count').textContent = `${at + 1} of ${files.length}`;
+  previous.hidden = at === 0; next.hidden = at === files.length - 1;
+  drawStrip();
+}
 
 function show() {
   const f = files[at];
   if (!f) { api.window('close'); return; }
   media?.stop(); media = null;
-  $('name').textContent = f.name; $('count').textContent = `${at + 1} of ${files.length}`;
+  $('name').textContent = f.name;
   document.title = f.name;
-  previous.hidden = at === 0; next.hidden = at === files.length - 1;
   turn = 0; fitted = true;
   for (const k of ['in', 'out', 'left', 'right']) tools[k].disabled = !isPicture(f);
   level.disabled = !isPicture(f);
@@ -67,7 +76,7 @@ function show() {
     stage.replaceChildren(...[old, img, previous, next].filter(Boolean));
     img.src = source(f);
   }
-  drawStrip();
+  drawPlace();
   for (const n of [at + 1, at - 1]) if (files[n] && isPicture(files[n])) new Image().src = source(files[n]);
   if (playing) schedule();
 }
@@ -117,17 +126,15 @@ const fit = () => { fitted = true; layout(); };
 const rotate = (by) => { if (pic) { turn = (turn + by + 360) % 360; layout(); } };
 const fromCentre = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
 
-let swipe = 0, swipedAt = 0;
+const swipe = stepper(60, 500);
 stage.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) {        // sideways: pan when zoomed in, else next or previous
     if (stage.classList.contains('pan')) { x -= e.deltaX; layout(); return; }
-    if (Date.now() - swipedAt < 500) return;
-    swipe += e.deltaX;
-    if (Math.abs(swipe) > 60) { step(Math.sign(swipe)); swipe = 0; swipedAt = Date.now(); }
+    const by = swipe(e.deltaX, e.timeStamp);
+    if (by) step(by);
     return;
   }
-  swipe = 0;
   if (pic) zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.002)), ...fromCentre(e));
 }, { passive: false });
 stage.addEventListener('dblclick', (e) => {
@@ -170,7 +177,12 @@ async function trash() {
   try {
     const { failed } = await api.trash([f.path]);
     if (failed.length) throw new Error(failed[0].message);
-    removed.push({ f, at }); files.splice(at, 1); at = Math.min(at, files.length - 1); show(); note(`“${f.name}” was moved to the Trash`);
+    // An arrow key may have moved on in the meantime.
+    const i = files.indexOf(f), here = i === at;
+    removed.push({ f, at: i }); files.splice(i, 1);
+    if (i < at || at === files.length) at--;
+    if (here) show(); else drawPlace();
+    note(`“${f.name}” was moved to the Trash`);
   } catch (e) { note(e.message); } finally { trash.busy = false; }
 }
 /** Undoes the last thing done in Exploraá. A file deleted here takes its old place again. */
@@ -183,7 +195,8 @@ async function undo() {
     note(`Undid ${what}`);
   } catch (e) { note(e.message); }
 }
-function note(text) { $('count').textContent = text; setTimeout(() => { if (files[at]) $('count').textContent = `${at + 1} of ${files.length}`; }, 2600); }
+let noted;
+function note(text) { $('count').textContent = text; clearTimeout(noted); noted = setTimeout(() => { if (files[at]) $('count').textContent = `${at + 1} of ${files.length}`; }, 2600); }
 
 const KEYS = {
   ArrowRight: () => step(1), ArrowLeft: () => step(-1), ArrowDown: () => step(1), ArrowUp: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), Home: () => { at = 0; show(); }, End: () => { at = files.length - 1; show(); },

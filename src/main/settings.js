@@ -19,6 +19,7 @@ export const DEFAULTS = {
   globalShortcut: false,
   photoViewer: true,          // open pictures, videos and music in Exploraá's own viewer
   tips: true,                 // the “Getting started” card, until it is closed
+  askToMove: true,            // offer to move to Applications when opened from somewhere else
   trashTip: true,             // the card about Full Disk Access, until it is closed
   showSidebar: true,
   sidePane: 'preview',        // '' | preview | details

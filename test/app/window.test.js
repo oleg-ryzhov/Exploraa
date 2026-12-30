@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { start, until, same } from './helper.js';
 
 test('the window', async (t) => {
@@ -80,6 +81,17 @@ test('the window', async (t) => {
     for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -120); await new Promise((r) => setTimeout(r, 250)); seen.push(await mode()); }
     await page.keyboard.up('Control');
     assert.deepEqual(seen, ['list', 's', 'm', 'l']);
+    // A swipe on a trackpad comes in many small pieces that fade away, and is one step as well.
+    const swipe = (el, dy) => el.evaluate(async (node, way) => {
+      for (const s of [4, 12, 26, 44, 56, 50, 40, 32, 25, 20, 16, 13, 10, 8, 6, 5, 4, 3, 2, 1]) {
+        node.dispatchEvent(new WheelEvent('wheel', { deltaY: s * way, ctrlKey: true, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 10));
+      }
+    }, dy);
+    await swipe(page.locator('.files'), 1); assert.equal(await mode(), 'm');
+    const now = () => page.evaluate(() => window.app.tabs.indexOf(window.app.tab));
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) window.app.openTab('mac:', { background: true }); });
+    const at0 = await now(); await swipe(page.locator('#tabs'), 1); assert.equal(await now(), at0 + 1);
+    await page.evaluate((i) => { const { app: a } = window; a.activate(a.tabs[i]); for (const t of a.tabs.filter((x) => x !== a.tab)) a.closeTab(t); a.closed = []; }, at0);
   });
 
   await t.test('the list view follows the height of the window', async () => {
@@ -100,6 +112,19 @@ test('the window', async (t) => {
     await go(at('Docs/Deep')); await page.evaluate(() => { window.app.setView({ group: 'mtime' }); });
     await until(() => page.locator('.item').count(), same(1));
     await go(at('Photos')); await page.evaluate(() => window.app.setView({ group: 'none' }));
+  });
+
+  await t.test('deleting a file leaves folded groups alone', async () => {
+    fs.mkdirSync(at('Kinds')); for (const n of ['a.md', 'b.md', 'c.txt', 'd.txt', 'e.zip']) fs.writeFileSync(at('Kinds', n), n);
+    await go(at('Kinds')); await page.evaluate(() => window.app.setView({ group: 'type' }));
+    const groups = () => page.evaluate(() => window.app.view.heads.map((g) => `${g.shut ? '+' : '-'} ${g.count}`));
+    await until(groups, same(['- 1', '- 2', '- 2']));                   // zip, md, txt
+    await page.locator('.group').nth(2).click(); await item('b.md').click(); await key('Delete');
+    await until(groups, same(['- 1', '- 1', '+ 2'])); assert.deepEqual(await selected(), ['a.md']);
+    await page.locator('.group').nth(0).click(); await until(groups, same(['+ 1', '- 1', '+ 2']));
+    // Going to a file in a folded group opens that group only.
+    await page.evaluate((p) => window.app.view.select([p]), at('Kinds/d.txt')); await until(groups, same(['+ 1', '- 1', '- 2']));
+    await go(at('Photos'));
   });
 
   await t.test('keyboard shortcuts work with a Russian keyboard', async () => {
@@ -162,8 +187,39 @@ test('the advice on the Home page can be closed for good', async (t) => {
   // As on a Mac that hides the Trash.
   await x.app.evaluate(async (_e) => { const fs = process.getBuiltinModule('node:fs/promises'); fs.readdir = async () => { throw Object.assign(new Error('no'), { code: 'EPERM' }); }; });
   await page.evaluate(() => window.app.show()); await until(tips, same(['One permission is missing'])); await shot('home-permission');
+  // Drawn again, it is there at once and pushes nothing away. F6 goes to the folders below it.
+  assert.equal(await page.evaluate(() => { window.app.show(); return document.querySelectorAll('.tip').length; }), 1);
+  await page.locator('#sidebar .node.on').focus(); await page.keyboard.press('F6');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'card');
   await page.locator('.tip .twist').click(); await until(tips, same([]));
   assert.deepEqual(x.errors, []);
+});
+
+test('the Home page keeps its place when it is drawn again', async (t) => {
+  const { page, at } = await start(t);
+  const recents = Array.from({ length: 30 }, (_, i) => ({ path: at('Docs', `r${i}.txt`), at: Date.now() }));
+  for (const r of recents) fs.writeFileSync(r.path, 'x');
+  await page.evaluate((r) => window.app.set({ recents: r }), recents);
+  await until(() => page.locator('.recent').count(), same(30));
+  const top = () => page.evaluate(() => window.app.page.el.scrollTop);
+  await page.evaluate(() => { window.app.page.el.scrollTop = 300; }); assert.equal(await top(), 300);
+  await page.evaluate(() => window.app.refresh()); assert.equal(await top(), 300);
+  fs.rmSync(recents[29].path); await page.evaluate(() => window.app.refresh());
+  await until(() => page.locator('.recent').count(), same(29)); assert.equal(await top(), 300);
+});
+
+test('the user guide opens from the menu bar, also in a viewer and without a window', async (t) => {
+  const { app, page, go, at, item } = await start(t);
+  await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => { globalThis.opened.push(u); }; });
+  const click = () => app.evaluate(({ Menu, BrowserWindow }) => {
+    const find = (m) => m.items.flatMap((i) => (i.submenu ? find(i.submenu) : [i])), guide = find(Menu.getApplicationMenu()).find((i) => i.label === 'User Guide');
+    guide.click(undefined, BrowserWindow.getFocusedWindow() || undefined); return globalThis.opened.length;
+  });
+  assert.equal(await click(), 1);
+  await go(at('Photos')); const opened = app.waitForEvent('window'); await item('Photo 3.png').dblclick(); await (await opened).locator('#count').waitFor();
+  assert.equal(await click(), 2);
+  assert.match(await app.evaluate(() => globalThis.opened[1]), /USER_GUIDE/);
+  assert.deepEqual(await page.evaluate(() => window.app.tab.loc), at('Photos'));
 });
 
 test('tabs come back after a restart', async (t) => {
