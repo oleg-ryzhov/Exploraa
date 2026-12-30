@@ -23,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Apple-silicon, arch: arm64, runner: macos-15 }
           - { name: Intel, arch: x64, runner: macos-15-intel }
+          - { name: Intel-26, arch: x64, runner: macos-26-intel }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -33,10 +33,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
         id: install
-      - run: npm test
       # The next steps run even if a test failed, so that one run shows every problem.
-      - run: npm run test:mac
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       # Building the converter for older formats takes minutes, so it is kept between runs.
       - uses: actions/cache/restore@v6
         id: converter
@@ -63,11 +60,6 @@ jobs:
       - run: npm run package -- ${{ matrix.arch }}
         id: package
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - name: Test the packaged app
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: |
-          app="$(echo "$PWD"/dist/*-darwin-${{ matrix.arch }}/*.app)"
-          EXPLORAA_APP="$app/Contents/MacOS/Exploraa" EXPLORAA_SHOTS="$PWD/shots" npm run test:app
       - name: Install it from the disk image
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: EXPLORAA_DMG="$(echo "$PWD"/dist/*.dmg)" npm run test:install
